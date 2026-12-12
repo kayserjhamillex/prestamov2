@@ -253,6 +253,26 @@ class TramoMora:
 DEFAULT_TRAMOS = (TramoMora(1, None, Decimal("0.50")),)
 
 
+@dataclass(frozen=True)
+class PoliticaMora:
+    """Regla de mora de la empresa.
+
+    Los topes son opcionales (None = sin tope) y limitan la mora GENERADA:
+    - `tope_cuota`: máximo de mora que puede acumular una cuota.
+    - `tope_credito`: máximo de mora de todo el crédito. Se reparte de la cuota más antigua a
+      la más nueva, y la mora ya pagada o condonada consume tope, así el total cobrado nunca
+      lo supera aunque el tope se active con el crédito en curso.
+    """
+
+    tramos: tuple[TramoMora, ...] = DEFAULT_TRAMOS
+    gracia: int = 0
+    tope_cuota: Decimal | None = None
+    tope_credito: Decimal | None = None
+
+
+DEFAULT_POLITICA = PoliticaMora()
+
+
 def mora_por_dias(dias: int, tramos: Sequence[TramoMora] = DEFAULT_TRAMOS, gracia: int = 0) -> Decimal:
     """Mora acumulada de UNA cuota con `dias` de atraso: suma el monto del tramo de cada día."""
     total = ZERO
@@ -301,11 +321,35 @@ class CuotaEstado:
         fin = self.fecha_pago if self.pagada and self.fecha_pago else corte
         return max(0, (fin - self.fecha).days)
 
-    def mora_generada(self, corte: date, tramos: Sequence[TramoMora], gracia: int = 0) -> Decimal:
-        return mora_por_dias(self.dias_atraso(corte), tramos, gracia)
+    def mora_generada(self, corte: date, pol: PoliticaMora = DEFAULT_POLITICA) -> Decimal:
+        """Mora de esta cuota sola (con el tope por cuota, sin el tope del crédito)."""
+        m = mora_por_dias(self.dias_atraso(corte), pol.tramos, pol.gracia)
+        return min(m, money(pol.tope_cuota)) if pol.tope_cuota is not None else m
 
-    def mora_pend(self, corte: date, tramos: Sequence[TramoMora], gracia: int = 0) -> Decimal:
-        return max(ZERO, self.mora_generada(corte, tramos, gracia) - self.mora_pagada - self.mora_condonada)
+    @property
+    def mora_aplicada(self) -> Decimal:
+        return self.mora_pagada + self.mora_condonada
+
+
+def moras_pendientes(
+    cuotas: Sequence[CuotaEstado], corte: date, pol: PoliticaMora = DEFAULT_POLITICA
+) -> dict[int, Decimal]:
+    """Mora pendiente por cuota (id → monto) aplicando ambos topes."""
+    res: dict[int, Decimal] = {}
+    disponible = money(pol.tope_credito) if pol.tope_credito is not None else None
+    for c in sorted(cuotas, key=lambda c: c.numero):
+        gen = c.mora_generada(corte, pol)
+        if disponible is not None:
+            gen = min(gen, disponible)
+            disponible = max(ZERO, disponible - max(gen, c.mora_aplicada))
+        res[c.id] = max(ZERO, gen - c.mora_aplicada)
+    return res
+
+
+def mora_pendiente(
+    cuotas: Sequence[CuotaEstado], corte: date, pol: PoliticaMora = DEFAULT_POLITICA
+) -> Decimal:
+    return sum(moras_pendientes(cuotas, corte, pol).values(), ZERO)
 
 
 @dataclass
@@ -335,18 +379,15 @@ class ResultadoPago:
         return [a.numero for a in self.detalle if a.capital + a.interes > 0]
 
 
-def deuda_total(
-    cuotas: Sequence[CuotaEstado], corte: date, tramos: Sequence[TramoMora], gracia: int = 0
-) -> Decimal:
-    return sum((c.saldo + c.mora_pend(corte, tramos, gracia) for c in cuotas), ZERO)
+def deuda_total(cuotas: Sequence[CuotaEstado], corte: date, pol: PoliticaMora = DEFAULT_POLITICA) -> Decimal:
+    return sum((c.saldo for c in cuotas), ZERO) + mora_pendiente(cuotas, corte, pol)
 
 
 def aplicar_pago(
     cuotas: Sequence[CuotaEstado],
     monto: Decimal,
     corte: date,
-    tramos: Sequence[TramoMora] = DEFAULT_TRAMOS,
-    gracia: int = 0,
+    pol: PoliticaMora = DEFAULT_POLITICA,
 ) -> ResultadoPago:
     """Aplica un pago (muta `cuotas`). Orden: toda la mora pendiente (de la cuota más antigua
     a la más nueva) → interés de la cuota más antigua → su capital → siguientes cuotas.
@@ -354,7 +395,7 @@ def aplicar_pago(
     monto = money(D(monto))
     if monto <= 0:
         raise FinanceError("El monto del pago debe ser mayor que cero")
-    deuda = deuda_total(cuotas, corte, tramos, gracia)
+    deuda = deuda_total(cuotas, corte, pol)
     if monto > deuda:
         raise FinanceError(f"El pago (S/ {monto}) excede la deuda total (S/ {deuda})")
 
@@ -366,10 +407,11 @@ def aplicar_pago(
 
     resto = monto
     # 1) mora
+    pend = moras_pendientes(cuotas, corte, pol)
     for c in ordenadas:
         if resto <= 0:
             break
-        m = min(resto, c.mora_pend(corte, tramos, gracia))
+        m = min(resto, pend[c.id])
         if m > 0:
             c.mora_pagada += m
             a(c).mora += m
@@ -417,17 +459,16 @@ class Liquidacion:
 def liquidacion_anticipada(
     cuotas: Sequence[CuotaEstado],
     corte: date,
-    tramos: Sequence[TramoMora] = DEFAULT_TRAMOS,
+    pol: PoliticaMora = DEFAULT_POLITICA,
     descuento_pct: Decimal = Decimal("1"),
     habilitado: bool = True,
-    gracia: int = 0,
 ) -> Liquidacion:
     """Monto para cancelar hoy. Interés no devengado = interés pendiente de cuotas que
     vencen DESPUÉS de la fecha de corte; se descuenta `descuento_pct` de ese interés."""
     no_devengado = sum((c.interes_pend for c in cuotas if c.fecha > corte), ZERO)
     descuento = money(no_devengado * D(descuento_pct)) if habilitado else ZERO
     return Liquidacion(
-        mora=sum((c.mora_pend(corte, tramos, gracia) for c in cuotas), ZERO),
+        mora=mora_pendiente(cuotas, corte, pol),
         capital=sum((c.capital_pend for c in cuotas), ZERO),
         interes=sum((c.interes_pend for c in cuotas), ZERO),
         descuento=descuento,
@@ -437,14 +478,13 @@ def liquidacion_anticipada(
 def aplicar_cancelacion_total(
     cuotas: Sequence[CuotaEstado],
     corte: date,
-    tramos: Sequence[TramoMora] = DEFAULT_TRAMOS,
+    pol: PoliticaMora = DEFAULT_POLITICA,
     descuento_pct: Decimal = Decimal("1"),
     habilitado: bool = True,
-    gracia: int = 0,
 ) -> ResultadoPago:
     """Cancela todo con descuento. El descuento se registra como `interes_descontado` en las
     cuotas futuras (desde la última) y el resto se aplica como un pago normal."""
-    liq = liquidacion_anticipada(cuotas, corte, tramos, descuento_pct, habilitado, gracia)
+    liq = liquidacion_anticipada(cuotas, corte, pol, descuento_pct, habilitado)
     por_descontar = liq.descuento
     for c in sorted((c for c in cuotas if c.fecha > corte), key=lambda c: -c.numero):
         if por_descontar <= 0:
@@ -453,7 +493,7 @@ def aplicar_cancelacion_total(
         c.interes_descontado += x
         por_descontar -= x
     if liq.total > 0:
-        res = aplicar_pago(cuotas, liq.total, corte, tramos, gracia)
+        res = aplicar_pago(cuotas, liq.total, corte, pol)
     else:
         res = ResultadoPago(ZERO, ZERO, ZERO, ZERO, ZERO)
     for c in cuotas:

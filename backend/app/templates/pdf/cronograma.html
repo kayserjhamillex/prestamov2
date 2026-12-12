@@ -47,7 +47,7 @@
   (calculadas por TIR del flujo, año de 360 días).
   {% if supera_tope %}<span class="alerta">La TEA supera el tope referencial de {{ tope|pct }}.</span>{% endif %}<br>
   <strong>Mora:</strong> {% for t in tramos %}{{ t.monto_dia|soles }} por día de atraso{% if t.dias_hasta %} (días {{ t.dias_desde }} a {{ t.dias_hasta }}){% elif tramos|length > 1 %} (desde el día {{ t.dias_desde }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
-  por cada cuota vencida no pagada. Los pagos se aplican primero a la mora, luego al interés y al capital de la cuota más antigua.
+  por cada cuota vencida no pagada{{ tope_mora }}. Los pagos se aplican primero a la mora, luego al interés y al capital de la cuota más antigua.
   No se cobra los domingos ni feriados.
 </div>
 

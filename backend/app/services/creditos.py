@@ -85,7 +85,7 @@ def refrescar_estado(credito: Credito, corte: date | None = None) -> None:
 
 def mora_pendiente(credito: Credito, cfg: ConfigFinanciera, corte: date | None = None) -> Decimal:
     corte = corte or today()
-    return sum((e.mora_pend(corte, cfg.tramos, cfg.gracia) for e in to_estado(credito.cuotas)), Decimal("0"))
+    return fin.mora_pendiente(to_estado(credito.cuotas), corte, cfg.mora)
 
 
 # ----------------------------------------------------------------- simulación
@@ -222,9 +222,12 @@ def crear_credito(db: Session, data: CreditoCreate, user: Usuario) -> Credito:
         if origen.estado not in ACTIVOS:
             raise HTTPException(status.HTTP_409_CONFLICT, "El crédito a renovar no está activo")
         liq = fin.liquidacion_anticipada(
-            to_estado(origen.cuotas), desembolso, cfg.tramos, cfg.anticipado_descuento,
-            cfg.anticipado_habilitado, cfg.gracia,
-        )  # fmt: skip
+            to_estado(origen.cuotas),
+            desembolso,
+            cfg.mora,
+            cfg.anticipado_descuento,
+            cfg.anticipado_habilitado,
+        )
         saldo_ref = liq.total
     try:
         ren = fin.calcular_renovacion(plan.capital, saldo_ref)
@@ -276,7 +279,7 @@ def crear_credito(db: Session, data: CreditoCreate, user: Usuario) -> Credito:
     if origen is not None:
         est = to_estado(origen.cuotas)
         res = fin.aplicar_cancelacion_total(
-            est, desembolso, cfg.tramos, cfg.anticipado_descuento, cfg.anticipado_habilitado, cfg.gracia
+            est, desembolso, cfg.mora, cfg.anticipado_descuento, cfg.anticipado_habilitado
         )
         volcar_estado(origen.cuotas, est)
         if res.descuento > 0:

@@ -192,10 +192,10 @@ def test_mora_deja_de_crecer_al_pagar_cuota(plan):
     cuotas = _estado(plan)
     corte = plan.cuotas[0].fecha + timedelta(days=3)
     # la mora de TODAS las cuotas vencidas se cubre antes que capital/interés
-    deuda_mora = sum(c.mora_pend(corte, [TramoMora(1, None, D("0.50"))]) for c in cuotas)
+    deuda_mora = fin.mora_pendiente(cuotas, corte)
     aplicar_pago(cuotas, D("127") + deuda_mora, corte)
     assert cuotas[0].pagada
-    assert cuotas[0].mora_pend(corte + timedelta(days=10), [TramoMora(1, None, D("0.50"))]) == 0
+    assert fin.moras_pendientes(cuotas, corte + timedelta(days=10))[cuotas[0].id] == 0
 
 
 def test_cancelacion_anticipada_con_descuento(plan):
@@ -269,3 +269,59 @@ def test_fechas_hacia_atras_salta_domingos():
     lunes = date(2026, 12, 14)
     assert fin.fechas_hacia_atras(lunes, 2, fin.Frecuencia.DIARIO) == [date(2026, 12, 11), sabado]
     assert fin.fechas_hacia_atras(lunes, 2, fin.Frecuencia.SEMANAL) == [date(2026, 11, 30), date(2026, 12, 7)]
+
+
+# ------------------------------------------------------------------ topes de mora
+def _vencido(plan, dias=40):
+    """Crédito sin ningún pago, `dias` después del vencimiento de la cuota 1."""
+    return _estado(plan), plan.cuotas[0].fecha + timedelta(days=dias)
+
+
+def test_sin_tope_la_mora_crece_sin_limite(plan):
+    cuotas, corte = _vencido(plan)
+    pend = fin.moras_pendientes(cuotas, corte)
+    assert pend[1] == D("20.00")  # 40 días × 0.50
+    assert fin.mora_pendiente(cuotas, corte) > D("300")
+
+
+def test_tope_por_cuota(plan):
+    cuotas, corte = _vencido(plan)
+    pol = fin.PoliticaMora(tope_cuota=D("5"))
+    pend = fin.moras_pendientes(cuotas, corte, pol)
+    assert max(pend.values()) == D("5.00")
+    vencidas = sum(1 for c in cuotas if c.dias_atraso(corte) >= 10)
+    assert fin.mora_pendiente(cuotas, corte, pol) >= D("5") * vencidas
+
+
+def test_tope_por_credito_se_reparte_desde_la_cuota_mas_antigua(plan):
+    cuotas, corte = _vencido(plan)
+    pol = fin.PoliticaMora(tope_credito=D("50"))
+    pend = fin.moras_pendientes(cuotas, corte, pol)
+    assert sum(pend.values()) == D("50.00")
+    assert pend[1] == D("20.00") and pend[2] == D("19.50") and pend[3] == D("10.50") and pend[4] == 0
+    # deuda y liquidación usan el tope
+    assert fin.liquidacion_anticipada(cuotas, corte, pol).mora == D("50.00")
+    assert fin.deuda_total(cuotas, corte, pol) == sum(c.saldo for c in cuotas) + D("50.00")
+
+
+def test_tope_por_credito_cuenta_lo_ya_pagado(plan):
+    cuotas, corte = _vencido(plan)
+    pol = fin.PoliticaMora(tope_credito=D("50"))
+    r = fin.aplicar_pago(cuotas, D("30"), corte, pol)  # todo va a mora
+    assert r.mora == D("30.00")
+    assert fin.mora_pendiente(cuotas, corte, pol) == D("20.00")
+    # con más días de atraso el total cobrado nunca pasa el tope
+    assert fin.mora_pendiente(cuotas, corte + timedelta(days=30), pol) == D("20.00")
+    # condonar también consume tope (cuota 3 tiene 10.50 asignados del tope)
+    cuotas[2].mora_condonada += D("5")
+    assert fin.mora_pendiente(cuotas, corte, pol) == D("15.00")
+
+
+def test_topes_combinados_y_tope_activado_tarde(plan):
+    cuotas, corte = _vencido(plan)
+    fin.aplicar_pago(cuotas, D("15"), corte)  # sin tope: 15 de mora a la cuota 1 (tenía 20)
+    pol = fin.PoliticaMora(tope_cuota=D("10"), tope_credito=D("40"))
+    pend = fin.moras_pendientes(cuotas, corte, pol)
+    # cuota 1 ya pagó 15 > su tope de 10: no debe nada y consume 15 del tope del crédito
+    assert pend[1] == 0
+    assert sum(pend.values()) == D("25.00")

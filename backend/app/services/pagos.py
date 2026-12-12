@@ -59,12 +59,12 @@ def _simular(credito: Credito, data: PagoPreviewIn, corte: date, cfg: ConfigFina
     try:
         if data.cancelacion_total:
             res = fin.aplicar_cancelacion_total(
-                est, corte, cfg.tramos, cfg.anticipado_descuento, cfg.anticipado_habilitado, cfg.gracia
+                est, corte, cfg.mora, cfg.anticipado_descuento, cfg.anticipado_habilitado
             )
             if data.monto is not None and data.monto != res.monto:
                 raise _bad(f"El monto para cancelar es S/ {res.monto}")
         else:
-            res = fin.aplicar_pago(est, data.monto, corte, cfg.tramos, cfg.gracia)
+            res = fin.aplicar_pago(est, data.monto, corte, cfg.mora)
     except fin.FinanceError as e:
         raise _bad(str(e)) from None
     return est, res
@@ -79,7 +79,7 @@ def previsualizar(db: Session, credito: Credito, data: PagoPreviewIn, user: Usua
     cfg = load_config(db)
     corte = fecha_corte(data.fecha, user)
     antes = csvc.to_estado(credito.cuotas)
-    deuda = fin.deuda_total(antes, corte, cfg.tramos, cfg.gracia)
+    deuda = fin.deuda_total(antes, corte, cfg.mora)
     est, res = _simular(credito, data, corte, cfg)
     desc = _descuentos_por_cuota(antes, est)
     detalle_ids = {a.cuota_id for a in res.detalle} | set(desc)
@@ -136,8 +136,8 @@ def registrar_pago(db: Session, credito: Credito, data: PagoCreate, user: Usuari
     cfg = load_config(db)
     corte = fecha_corte(data.fecha, user)
     antes = csvc.to_estado(credito.cuotas)
-    esperado_hoy = sum((e.saldo for e in antes if e.fecha <= corte), ZERO) + sum(
-        (e.mora_pend(corte, cfg.tramos, cfg.gracia) for e in antes), ZERO
+    esperado_hoy = sum((e.saldo for e in antes if e.fecha <= corte), ZERO) + fin.mora_pendiente(
+        antes, corte, cfg.mora
     )
     est, res = _simular(credito, data, corte, cfg)
     desc = _descuentos_por_cuota(antes, est)
@@ -255,8 +255,8 @@ def condonar_mora(
         raise _bad("Solo se condona mora de créditos activos", status.HTTP_409_CONFLICT)
     cfg = load_config(db)
     hoy = today()
-    est = {e.id: e for e in csvc.to_estado(credito.cuotas)}
-    pendientes = [(c, est[c.id].mora_pend(hoy, cfg.tramos, cfg.gracia)) for c in credito.cuotas]
+    pend = fin.moras_pendientes(csvc.to_estado(credito.cuotas), hoy, cfg.mora)
+    pendientes = [(c, pend[c.id]) for c in sorted(credito.cuotas, key=lambda c: c.numero)]
     total_pend = sum((m for _, m in pendientes), ZERO)
     if total_pend <= 0:
         raise _bad("El crédito no tiene mora pendiente")

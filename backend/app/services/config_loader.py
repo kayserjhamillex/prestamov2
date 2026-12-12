@@ -29,8 +29,21 @@ class ConfigFinanciera:
     anticipado_descuento: Decimal
     gracia: int
     tramos: tuple[fin.TramoMora, ...]
+    tope_mora_cuota: Decimal | None
+    tope_mora_credito: Decimal | None
     feriados: frozenset[date]
     sbs_rangos: dict[str, int]
+
+    @property
+    def mora(self) -> fin.PoliticaMora:
+        return fin.PoliticaMora(self.tramos, self.gracia, self.tope_mora_cuota, self.tope_mora_credito)
+
+
+def _tope(v: Any) -> Decimal | None:
+    d = Decimal(str(v or "0"))
+    if d < 0:
+        raise ValueError("El tope de mora no puede ser negativo")
+    return d if d > 0 else None
 
 
 def load_config(db: Session) -> ConfigFinanciera:
@@ -52,6 +65,8 @@ def load_config(db: Session) -> ConfigFinanciera:
         anticipado_habilitado=bool(g("pago_anticipado_habilitado")),
         anticipado_descuento=Decimal(str(g("pago_anticipado_descuento"))),
         gracia=int(g("dias_gracia_mora")),
+        tope_mora_cuota=_tope(g("tope_mora_cuota")),
+        tope_mora_credito=_tope(g("tope_mora_credito")),
         tramos=tramos or fin.DEFAULT_TRAMOS,
         feriados=frozenset(db.scalars(select(Feriado.fecha))),
         sbs_rangos={k: int(v) for k, v in dict(g("sbs_rangos")).items()},

@@ -134,6 +134,8 @@ const PARAM_LABEL: Record<string, string> = {
   pago_anticipado_descuento: 'Descuento de interés no devengado (fracción)',
   sbs_rangos: 'Rangos SBS (días máx.)',
   dias_gracia_mora: 'Días de gracia de mora',
+  tope_mora_cuota: 'Tope de mora por cuota (S/)',
+  tope_mora_credito: 'Tope de mora por crédito (S/)',
   alerta_atraso_dias: 'Alerta de atraso (días)',
   alerta_por_terminar_cuotas: 'Créditos por terminar (cuotas)',
   whatsapp_webhook_url: 'Webhook WhatsApp / N8N',

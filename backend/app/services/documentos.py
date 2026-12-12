@@ -68,9 +68,20 @@ def cronograma_html(db: Session, c: Credito) -> str:
         **_base_ctx(db, c),
         filas=filas,
         tramos=cfg.tramos,
+        tope_mora=texto_tope_mora(cfg),
         tope=cfg.tope_tea,
         supera_tope=(c.tea or Decimal("0")) > cfg.tope_tea,
     )
+
+
+def texto_tope_mora(cfg) -> str:
+    """' (máximo S/ 15.00 por cuota y S/ 300.00 por crédito)' o '' si no hay topes."""
+    partes = []
+    if cfg.tope_mora_cuota:
+        partes.append(f"{pdf._soles(cfg.tope_mora_cuota)} por cuota")
+    if cfg.tope_mora_credito:
+        partes.append(f"{pdf._soles(cfg.tope_mora_credito)} en total por el crédito")
+    return f" (máximo {' y '.join(partes)})" if partes else ""
 
 
 def contrato_html(db: Session, c: Credito) -> str:
@@ -93,7 +104,7 @@ def contrato_html(db: Session, c: Credito) -> str:
         "fecha_fin": c.fecha_fin.strftime("%d/%m/%Y"),
         "tea": pdf._pct(c.tea),
         "tcea": pdf._pct(c.tcea),
-        "mora": pdf._soles(cfg.tramos[0].monto_dia) + " diarios",
+        "mora": pdf._soles(cfg.tramos[0].monto_dia) + " diarios" + texto_tope_mora(cfg),
         "codigo": c.codigo or "",
     }
     plantilla = (emp.texto_contrato if emp and emp.texto_contrato else None) or CONTRATO_DEFAULT

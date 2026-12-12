@@ -54,13 +54,15 @@ def _detalle(db: Session, c: Credito) -> CreditoOut:
     cfg = load_config(db)
     hoy = today()
     out = CreditoOut.model_validate(c)
-    by_id = {e.id: e for e in svc.to_estado(c.cuotas)}
+    estados = svc.to_estado(c.cuotas)
+    by_id = {e.id: e for e in estados}
+    mora = fin.moras_pendientes(estados, hoy, cfg.mora)
     cuotas = []
     for q in c.cuotas:
         e = by_id[q.id]
         item = CuotaOut.model_validate(q)
         item.dias_atraso = e.dias_atraso(hoy)
-        item.mora_pendiente = e.mora_pend(hoy, cfg.tramos, cfg.gracia)
+        item.mora_pendiente = mora[q.id]
         cuotas.append(item)
     out.cuotas = cuotas
     out.mora_pendiente = sum((q.mora_pendiente for q in cuotas), out.mora_pendiente)
@@ -150,7 +152,7 @@ def liquidacion(credito_id: int, db: DbSession, user: CurrentUser, fecha: date |
     corte = fecha or today()
     est = svc.to_estado(c.cuotas)
     liq = fin.liquidacion_anticipada(
-        est, corte, cfg.tramos, cfg.anticipado_descuento, cfg.anticipado_habilitado, cfg.gracia
+        est, corte, cfg.mora, cfg.anticipado_descuento, cfg.anticipado_habilitado
     )
     return {"fecha": corte, "mora": liq.mora, "capital": liq.capital, "interes": liq.interes,
             "descuento": liq.descuento, "total": liq.total,

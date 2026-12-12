@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.time import TZ, today
+from app.domain import finance as fin
 from app.models import (
     CajaMovimiento,
     CategoriaGasto,
@@ -645,6 +646,8 @@ def estado_cuenta(db: Session, user: Usuario, cliente: Cliente) -> Reporte:
         ).calcular_totales(),
     ]  # fmt: skip
     for c in activos:
+        estados = csvc.to_estado(c.cuotas)
+        mora_cuota = fin.moras_pendientes(estados, hoy, cfg.mora)
         tablas.append(
             Tabla(f"Cronograma {c.codigo}", [
                 Col("numero", "N.º", "int"), Col("fecha", "Vence", "fecha"), Col("cuota", "Cuota", "money", True),
@@ -652,9 +655,9 @@ def estado_cuenta(db: Session, user: Usuario, cliente: Cliente) -> Reporte:
                 Col("mora", "Mora pend.", "money", True), Col("fecha_pago", "Pagada el", "fecha"), Col("estado", "Estado"),
             ], [{"numero": e.numero, "fecha": e.fecha, "cuota": e.capital + e.interes,
                  "pagado": e.capital_pagado + e.interes_pagado, "saldo": e.saldo,
-                 "mora": e.mora_pend(hoy, cfg.tramos, cfg.gracia), "fecha_pago": e.fecha_pago,
+                 "mora": mora_cuota[e.id], "fecha_pago": e.fecha_pago,
                  "estado": "PAGADA" if e.pagada else ("VENCIDA" if e.fecha < hoy else "PENDIENTE")}
-                for e in csvc.to_estado(c.cuotas)]).calcular_totales()
+                for e in estados]).calcular_totales()
         )  # fmt: skip
     pagos = list(
         db.scalars(

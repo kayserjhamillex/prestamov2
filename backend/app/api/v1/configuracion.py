@@ -22,6 +22,7 @@ from app.models import (
     Zona,
 )
 from app.schemas import configuracion as s
+from app.services.config_loader import load_config
 
 router = APIRouter(prefix="/config", tags=["configuración"])
 
@@ -91,6 +92,12 @@ def put_parametro(
     # Normaliza números a string decimal para no perder precisión en JSON.
     valor = str(data.valor) if isinstance(data.valor, float | Decimal) else data.valor
     p.valor = valor
+    db.flush()
+    try:  # un valor que rompa la configuración dejaría todos los cálculos en error
+        load_config(db)
+    except (ValueError, TypeError, ArithmeticError, AttributeError) as e:
+        db.rollback()
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Valor inválido para {clave}") from e
     audit(db, user=admin, accion="CAMBIAR_PARAMETRO", entidad="parametro", entidad_id=clave,
           antes=antes, despues=valor, request=request)  # fmt: skip
     db.commit()

@@ -136,6 +136,17 @@ pagos *─1 caja_sesiones
 - **Gráficos** en SVG propio (sin dependencias): un solo eje, tooltip, leyenda con ≥ 2 series y vista de tabla en cada gráfico; paleta validada para daltonismo.
 
 
+### Tope de mora (opcional)
+
+- Parámetros `tope_mora_cuota` y `tope_mora_credito`, en soles. 0 = sin tope, que es el valor por defecto y el comportamiento del Excel.
+- La regla completa vive en `finance.PoliticaMora` (tramos, gracia y topes), y `moras_pendientes()` calcula la mora del crédito entero:
+  - El tope por cuota limita la mora que genera cada cuota.
+  - El tope por crédito se reparte desde la cuota más antigua.
+  - La mora ya pagada o condonada cuenta dentro del tope, así el total cobrado nunca lo supera, aunque el tope se active con créditos en curso.
+- Rige para todos los créditos desde que se activa. Solo favorece al cliente, así que no contradice contratos ya firmados.
+- El contrato y el cronograma lo mencionan cuando está activo.
+- Al guardar un parámetro se valida la configuración completa. Un valor inválido se rechaza con 422 y no deja el sistema sin poder calcular.
+
 ### Importación del Excel, datos demo y backups (Fase 6)
 
 - **Importador** (`services/importador.py`, menú *Importar Excel*, solo ADMIN):

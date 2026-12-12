@@ -34,6 +34,8 @@ DEFAULT_PARAMS: dict[str, tuple[object, str]] = {
         "Días máximos de atraso por calificación; más de DUDOSO = PERDIDA",
     ),
     "dias_gracia_mora": (0, "Días de gracia antes de cobrar mora"),
+    "tope_mora_cuota": ("0", "Mora máxima que acumula una cuota, en S/ (0 = sin tope)"),
+    "tope_mora_credito": ("0", "Mora máxima de todo el crédito, en S/ (0 = sin tope)"),
     "alerta_atraso_dias": (3, "Alertar clientes con más de N días de atraso"),
     "alerta_por_terminar_cuotas": (3, "Créditos con N cuotas o menos pendientes = candidatos a renovación"),
     "whatsapp_webhook_url": (
