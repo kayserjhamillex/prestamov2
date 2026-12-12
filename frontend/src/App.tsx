@@ -1,0 +1,70 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, type ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { api } from '@/api/client'
+import type { Rol, Usuario } from '@/api/types'
+import { Layout } from '@/components/Layout'
+import { Spinner } from '@/components/ui'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { ClienteDetailPage } from '@/features/clientes/ClienteDetailPage'
+import { ClientesPage } from '@/features/clientes/ClientesPage'
+import { ConfigPage } from '@/features/config/ConfigPage'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
+import { useAuth } from '@/stores/auth'
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { accessToken, setUser } = useAuth()
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: async () => (await api.get<Usuario>('/auth/me')).data,
+    enabled: !!accessToken,
+  })
+  useEffect(() => {
+    if (me.data) setUser(me.data)
+  }, [me.data, setUser])
+  if (!accessToken) return <Navigate to="/login" replace />
+  if (me.isLoading) return <Spinner />
+  return <>{children}</>
+}
+
+function RequireRole({ roles, children }: { roles: Rol[]; children: ReactNode }) {
+  const rol = useAuth((s) => s.user?.rol)
+  return rol && roles.includes(rol) ? <>{children}</> : <Navigate to="/" replace />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="clientes" element={<ClientesPage />} />
+        <Route path="clientes/:id" element={<ClienteDetailPage />} />
+        <Route
+          path="usuarios"
+          element={
+            <RequireRole roles={['ADMIN', 'CAJERO']}>
+              <UsuariosPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="configuracion"
+          element={
+            <RequireRole roles={['ADMIN']}>
+              <ConfigPage />
+            </RequireRole>
+          }
+        />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

@@ -1,0 +1,112 @@
+# CrediDiario — Arquitectura
+
+## 1. Hallazgos del Excel actual (`arqueodddd11.xlsx`)
+
+| Hoja | Qué es | Uso en el sistema |
+|---|---|---|
+| `LIST` / `COPIA` | Cartera del día. Col. D = frecuencia/estado (`DIARIO`, `LUNES`, `MORA`), E = `VENCIDO`, G = nombre, H = rango de cuotas atrasadas (`"6-7"`, `"#"`), I = plazo, J = cuota, K = saldo actual, L = mora (`0.5` o `"1.5/1/0.5"` = mora por cuota vencida), A/B = pagos Yape/efectivo del día. Abajo: arqueo por denominaciones. | Importador (Fase 6), arqueo (Fase 4) |
+| `Hoja3` / `Hoja5` | Directorio: nombre, teléfono, "SE COBRA EN" (zona/dirección) | Importador de clientes y zonas |
+| `Hoja2` | Cronograma impreso (3000, 26 cuotas, 115.40 + 11.60 = 127, sin domingos) | Plantilla PDF del cronograma |
+| `Hoja 1` | Ticket simple (nombre, cuota 1/26, monto, saldo) | Comprobante de pago |
+| `JTA`, `CUOTAS P.`, `Hoja8` | Juntas, deudas propias con bancos, boleta de planilla | **Fuera de alcance** |
+
+### Regla de cálculo verificada contra el Excel
+```
+interes_total  = capital × tasa_base × (n / cuotas_base)        # 10 % × n/26
+capital_cuota  = techo_0.10(capital / n)
+interes_cuota  = techo_0.10(interes_total / n)
+cuota          = capital_cuota + interes_cuota
+última cuota   = capital restante + interés restante (ajusta la diferencia)
+```
+Verificado: 3000/26 → 115.40 + 11.60 = 127 (última 125); 300/26 → 12.8; 200/26 → 8.5; 1000/39 → 29.6; 1000/52 → 23.2.
+El modo de redondeo (`CEIL`/`HALF_UP`) y el paso (0.10) son parámetros.
+
+Mora: S/ 0.50 por día **por cada cuota vencida** (`"7/6.5/6"` = 3 cuotas con 14, 13 y 12 días). Configurable por tramos.
+
+## 2. Estructura de carpetas
+
+```
+prestamo/
+├── backend/
+│   ├── app/
+│   │   ├── main.py                 # FastAPI, CORS, routers /api/v1
+│   │   ├── core/                   # config, db, security (JWT), deps (roles), audit, masking
+│   │   ├── domain/                 # LÓGICA PURA sin BD: finance.py, calendar.py, rating.py
+│   │   ├── models/                 # SQLAlchemy 2 (Mapped[])
+│   │   ├── schemas/                # Pydantic v2
+│   │   ├── services/               # casos de uso transaccionales (créditos, pagos, caja…)
+│   │   ├── api/v1/                 # routers por módulo
+│   │   ├── templates/pdf/          # Jinja2 → WeasyPrint (A4, ticket 80/58 mm)
+│   │   └── seed.py
+│   ├── alembic/                    # migraciones
+│   ├── tests/                      # pytest (domain + API)
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/                       # React 18 + Vite + TS + Tailwind + Zustand + TanStack Query + RHF + Zod
+│   └── src/{api,components,features/<modulo>,stores,lib,routes}
+├── deploy/
+│   ├── nginx/default.conf
+│   └── backup/                     # pg_dump diario (cron)
+├── docker-compose.yml              # db, api, web, nginx, backup
+├── .env.example
+└── docs/ARQUITECTURA.md
+```
+
+## 3. Esquema de base de datos
+
+Montos `NUMERIC(12,2)`, tasas `NUMERIC(9,6)`, fechas con zona `America/Lima`.
+
+### Seguridad y configuración
+- **usuarios** (id, username UQ, nombre, email, password_hash, rol[ADMIN|CAJERO|COBRADOR|ANALISTA], activo, ultimo_login, timestamps)
+- **refresh_tokens** (id, usuario_id→usuarios, jti UQ, expira_at, revocado_at) — rotación de refresh
+- **usuario_zonas** (usuario_id, zona_id) — zonas asignadas al cobrador
+- **empresa** (id=1, ruc, razon_social, nombre_comercial, direccion, telefono, logo_path, texto_contrato)
+- **parametros** (clave PK, valor JSONB, descripcion) — tasa_base, cuotas_base, redondeo, tope_tea, descuento anticipado, rangos SBS…
+- **planes_credito** (id, frecuencia[DIARIO|SEMANAL|QUINCENAL], n_cuotas, tasa_total, activo) — plazos 26/39/52/78/104
+- **tramos_mora** (id, dias_desde, dias_hasta, monto_dia)
+- **feriados** (fecha PK, descripcion)
+- **zonas** (id, nombre UQ, descripcion, activo)
+- **series_comprobante** (id, tipo, serie UQ, correlativo)
+- **denominaciones** (valor PK, tipo[BILLETE|MONEDA], activo)
+- **categorias_gasto** (id, nombre)
+
+### Clientes
+- **clientes** (id, dni UQ, nombres, apellidos, celular, celular2, direccion, referencia, zona_id→zonas, cobrador_id→usuarios, negocio, lat, lng, foto_dni, foto_negocio, calificacion[NORMAL|CPP|DEFICIENTE|DUDOSO|PERDIDA], lista_negra, motivo_lista_negra, observaciones, timestamps)
+- **avales** (id, cliente_id→clientes, dni, nombres, celular, direccion, parentesco)
+
+### Créditos
+- **creditos** (id, codigo UQ, cliente_id, cobrador_id, frecuencia, dia_semana, n_cuotas, capital, tasa_total, interes_total, total_pagar, cuota, fecha_desembolso, fecha_primera_cuota, fecha_fin, tem, tea, tcea, estado[VIGENTE|EN_MORA|VENCIDO|CANCELADO|REFINANCIADO|CASTIGADO], credito_origen_id→creditos, saldo_refinanciado, monto_entregado, medio_desembolso, es_migrado, creado_por, timestamps)
+- **cuotas** (id, credito_id, numero, fecha_vencimiento, capital, interes, monto, capital_pagado, interes_pagado, mora_pagada, mora_condonada, estado[PENDIENTE|PARCIAL|PAGADA], fecha_pago) UQ(credito_id, numero)
+
+### Pagos y cobranza
+- **pagos** (id, serie, numero UQ(serie,numero), credito_id, fecha_hora, monto, medio[EFECTIVO|YAPE|PLIN|TRANSFERENCIA], num_operacion, aplicado_mora/interes/capital, descuento, saldo_anterior, saldo_nuevo, cobrador_id, caja_sesion_id, idempotency_key UQ, token_publico UQ, anulado, anulado_por, anulado_at, motivo_anulacion)
+- **pago_detalle** (id, pago_id, cuota_id, mora, interes, capital)
+- **condonaciones** (id, credito_id, cuota_id, monto, motivo, usuario_id, fecha)
+- **kardex** (id, credito_id, fecha, tipo[DESEMBOLSO|PAGO|ANULACION|CONDONACION|REFINANCIACION|CASTIGO|MIGRACION], debe, haber, saldo, pago_id, usuario_id, glosa)
+- **visitas** (id, credito_id, cobrador_id, fecha, resultado[PAGO|NO_PAGO|PARCIAL], motivo, fecha_promesa, monto_promesa, pago_id, lat, lng)
+
+### Caja
+- **cajas** (id, nombre, tipo[OFICINA|COBRADOR], usuario_id)
+- **caja_sesiones** (id, caja_id, usuario_id, apertura_at, monto_inicial, cierre_at, esperado_efectivo, esperado_digital, contado_efectivo, contado_digital, diferencia, estado[ABIERTA|CERRADA], observacion)
+- **caja_movimientos** (id, sesion_id, tipo[INGRESO|EGRESO], concepto[PAGO|DESEMBOLSO|GASTO|TRANSFERENCIA|AJUSTE], medio, monto, categoria_id, pago_id, credito_id, sesion_destino_id, glosa, usuario_id, fecha)
+- **arqueo_detalle** (sesion_id, denominacion, cantidad, subtotal)
+
+### Transversal
+- **auditoria** (id, usuario_id, accion, entidad, entidad_id, antes JSONB, despues JSONB, ip, user_agent, fecha)
+- **importaciones** (id, archivo, estado, resumen JSONB, usuario_id, fecha)
+
+### Relaciones principales
+```
+zonas 1─* clientes 1─* creditos 1─* cuotas
+usuarios(COBRADOR) *─* zonas ; usuarios 1─* clientes (cobrador asignado)
+creditos 1─* pagos 1─* pago_detalle *─1 cuotas
+creditos 1─* kardex ; creditos 0..1─* creditos (credito_origen_id: renovación)
+cajas 1─* caja_sesiones 1─* caja_movimientos ; caja_sesiones 1─* arqueo_detalle
+pagos *─1 caja_sesiones
+```
+
+## 4. Decisiones
+- El saldo del crédito **se deriva de las cuotas** (Σ monto − pagado); no hay campo de saldo editable → no hay descuadres.
+- La mora se calcula al vuelo (fecha de corte) y se congela en `pago_detalle` al cobrar.
+- Pagos con `SELECT … FOR UPDATE` sobre el crédito + `idempotency_key` UQ (offline PWA sin duplicados).
+- Nada se borra: pagos anulados con reverso en kardex y caja.

@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+backend/uploads/
+# Node
+node_modules/
+dist/
+# Env
+.env
+!.env.example
+# Datos del cliente (no versionar)
+*.xlsx
+backups/

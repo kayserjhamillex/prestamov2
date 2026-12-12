@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-600: #16a34a;
+  --color-brand-700: #15803d;
+  --color-brand-800: #166534;
+  --color-brand-900: #14532d;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm shadow-xs outline-none transition
+      placeholder:text-stone-400 focus:border-brand-700 focus:ring-2 focus:ring-brand-700/20 disabled:bg-stone-100;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium text-stone-600;
+  }
+  .card {
+    @apply rounded-lg border border-stone-200 bg-white shadow-xs;
+  }
+}
