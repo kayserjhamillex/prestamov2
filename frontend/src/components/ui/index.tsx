@@ -160,3 +160,32 @@ export function Spinner() {
     </div>
   )
 }
+
+export const ESTADO_TONE = {
+  VIGENTE: 'green',
+  EN_MORA: 'orange',
+  VENCIDO: 'red',
+  CANCELADO: 'blue',
+  REFINANCIADO: 'gray',
+  CASTIGADO: 'red',
+} as const
+
+export const ESTADO_LABEL: Record<string, string> = {
+  VIGENTE: 'Vigente',
+  EN_MORA: 'En mora',
+  VENCIDO: 'Vencido',
+  CANCELADO: 'Cancelado',
+  REFINANCIADO: 'Refinanciado',
+  CASTIGADO: 'Castigado',
+}
+
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'red' | 'green' }) {
+  return (
+    <div className="rounded-md border border-stone-200 bg-white px-4 py-3">
+      <div className="text-xs text-stone-500">{label}</div>
+      <div className={clsx('tabular mt-0.5 text-lg font-semibold', tone === 'red' && 'text-red-700', tone === 'green' && 'text-brand-800')}>
+        {value}
+      </div>
+    </div>
+  )
+}

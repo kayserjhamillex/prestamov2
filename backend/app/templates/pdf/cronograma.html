@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Cronograma {{ c.codigo }}</title>
+<style>{% include "_base.css" %}</style></head>
+<body>
+<div class="head">
+  <div class="emp">
+    {% if logo %}<img class="logo" src="{{ logo }}">{% endif %}
+    <div>
+      <div class="rs">{{ emp.nombre_comercial or emp.razon_social }}</div>
+      <div class="sub">{{ emp.razon_social }}{% if emp.ruc %} · RUC {{ emp.ruc }}{% endif %}</div>
+      <div class="sub">{{ emp.direccion }}{% if emp.telefono %} · Tel. {{ emp.telefono }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="doc"><div class="t">CRONOGRAMA DE PAGOS</div><div class="c">{{ c.codigo }}</div></div>
+</div>
+
+<div class="grid">
+  <dl>
+    <dt>DNI</dt><dd>{{ cli.dni or "—" }}</dd>
+    <dt>Cliente</dt><dd>{{ cli.nombre_completo }}</dd>
+    <dt>Dirección</dt><dd>{{ cli.direccion or "—" }}</dd>
+    <dt>Negocio</dt><dd>{{ cli.negocio or "—" }}</dd>
+    <dt>Celular</dt><dd>{{ cli.celular or "—" }}</dd>
+  </dl>
+  <dl>
+    <dt>Monto</dt><dd>{{ c.capital|soles }}</dd>
+    <dt>Cuota</dt><dd>{{ c.cuota|soles }}</dd>
+    <dt>Modalidad</dt><dd>{{ modalidad }}</dd>
+    <dt>N.º de cuotas</dt><dd>{{ c.n_cuotas }}</dd>
+    <dt>Desembolso</dt><dd>{{ c.fecha_desembolso|fecha }}</dd>
+  </dl>
+</div>
+
+<table>
+  <thead><tr><th>N.º</th><th class="l">Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th><th>Saldo</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td class="l">{{ c.fecha_desembolso|fecha }}</td><td>{{ c.capital|num }}</td><td>0.00</td><td>0.00</td><td>{{ c.total_pagar|num }}</td></tr>
+    {% for f in filas %}
+    <tr><td>{{ f.numero }}</td><td class="l">{{ f.fecha|dia }} {{ f.fecha|fecha }}</td><td>{{ f.capital|num }}</td><td>{{ f.interes|num }}</td><td>{{ f.cuota|num }}</td><td>{{ f.saldo|num }}</td></tr>
+    {% endfor %}
+  </tbody>
+  <tfoot><tr><td></td><td class="l">TOTALES</td><td>{{ c.capital|num }}</td><td>{{ c.interes_total|num }}</td><td>{{ c.total_pagar|num }}</td><td></td></tr></tfoot>
+</table>
+
+<div class="box">
+  <strong>Tasas:</strong> TEM {{ c.tem|pct }} · TEA {{ c.tea|pct }} · TCEA {{ c.tcea|pct }}
+  (calculadas por TIR del flujo, año de 360 días).
+  {% if supera_tope %}<span class="alerta">La TEA supera el tope referencial de {{ tope|pct }}.</span>{% endif %}<br>
+  <strong>Mora:</strong> {% for t in tramos %}{{ t.monto_dia|soles }} por día de atraso{% if t.dias_hasta %} (días {{ t.dias_desde }} a {{ t.dias_hasta }}){% elif tramos|length > 1 %} (desde el día {{ t.dias_desde }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+  por cada cuota vencida no pagada. Los pagos se aplican primero a la mora, luego al interés y al capital de la cuota más antigua.
+  No se cobra los domingos ni feriados.
+</div>
+
+<div class="firmas">
+  <div>{{ cli.nombre_completo }}<br>DNI {{ cli.dni or "" }}</div>
+  <div>{{ emp.nombre_comercial or emp.razon_social }}</div>
+</div>
+
+<div class="qr" style="margin-top:14px">
+  <img src="{{ qr }}">
+  <div>Verifique este crédito escaneando el código.<br>{{ verificar_url }}<br>Emitido: {{ emitido|fecha }}</div>
+</div>
+</body></html>

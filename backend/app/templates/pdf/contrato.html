@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Contrato {{ c.codigo }}</title>
+<style>{% include "_base.css" %}
+.texto { white-space: pre-wrap; text-align: justify; font-size: 9.5pt; line-height: 1.5; margin-top: 8px; }
+</style></head>
+<body>
+<div class="head">
+  <div class="emp">
+    {% if logo %}<img class="logo" src="{{ logo }}">{% endif %}
+    <div>
+      <div class="rs">{{ emp.nombre_comercial or emp.razon_social }}</div>
+      <div class="sub">{{ emp.razon_social }}{% if emp.ruc %} · RUC {{ emp.ruc }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="doc"><div class="t">CONTRATO Y PAGARÉ</div><div class="c">{{ c.codigo }}</div></div>
+</div>
+<div class="texto">{{ texto }}</div>
+<div class="firmas">
+  <div>{{ cli.nombre_completo }}<br>DNI {{ cli.dni or "" }}<br>DEUDOR</div>
+  {% if aval %}<div>{{ aval.nombres }}<br>DNI {{ aval.dni or "" }}<br>AVAL</div>{% endif %}
+  <div>{{ emp.razon_social }}<br>ACREEDOR</div>
+</div>
+<div class="qr" style="margin-top:20px"><img src="{{ qr }}"><div>{{ verificar_url }}</div></div>
+</body></html>

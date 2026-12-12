@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { LayoutDashboard, LogOut, Menu, Settings, UserCog, Users } from 'lucide-react'
+import { HandCoins, LayoutDashboard, LogOut, Menu, Settings, UserCog, Users } from 'lucide-react'
 import { useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
@@ -17,6 +17,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/', label: 'Inicio', icon: LayoutDashboard },
   { to: '/clientes', label: 'Clientes', icon: Users },
+  { to: '/creditos', label: 'Créditos', icon: HandCoins },
   { to: '/usuarios', label: 'Usuarios', icon: UserCog, roles: ['ADMIN', 'CAJERO'] },
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['ADMIN'] },
 ]

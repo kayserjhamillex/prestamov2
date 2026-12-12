@@ -25,3 +25,17 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   const { data } = await api.get(path, { responseType: 'blob' })
   return URL.createObjectURL(data as Blob)
 }
+
+/** Descarga (o abre) un PDF protegido. */
+export async function downloadPdf(path: string, filename: string, open = false) {
+  const url = await fetchBlobUrl(path)
+  if (open) {
+    window.open(url, '_blank')
+  } else {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

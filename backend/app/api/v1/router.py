@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, clientes, configuracion, usuarios
+from app.api.v1 import auth, clientes, configuracion, creditos, public, usuarios
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
 api_router.include_router(usuarios.router)
 api_router.include_router(configuracion.router)
 api_router.include_router(clientes.router)
+api_router.include_router(creditos.router)
+api_router.include_router(creditos.clientes_router)
+api_router.include_router(public.router)

@@ -5,8 +5,9 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, errorMessage } from '@/api/client'
 import { fetchBlobUrl } from '@/api/hooks'
-import type { Cliente } from '@/api/types'
-import { Badge, Button, CALIF_TONE, Field, Modal, PageHeader, Spinner } from '@/components/ui'
+import type { Cliente, CreditoListItem } from '@/api/types'
+import { Badge, Button, CALIF_TONE, Empty, Field, Modal, PageHeader, Spinner } from '@/components/ui'
+import { CreditosTable } from '@/features/creditos/CreditosPage'
 import { fecha } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { ClienteForm } from './ClienteForm'
@@ -86,6 +87,11 @@ export function ClienteDetailPage() {
   const { data: c, isLoading } = useQuery({
     queryKey: ['cliente', id],
     queryFn: async () => (await api.get<Cliente>(`/clientes/${id}`)).data,
+  })
+
+  const { data: historial } = useQuery({
+    queryKey: ['cliente', id, 'creditos'],
+    queryFn: async () => (await api.get<CreditoListItem[]>(`/clientes/${id}/creditos`)).data,
   })
 
   const listaNegra = useMutation({
@@ -188,9 +194,16 @@ export function ClienteDetailPage() {
         </section>
       </div>
 
-      <section className="card mt-4 p-5">
-        <h2 className="font-semibold">Historial de créditos y pagos</h2>
-        <p className="mt-2 text-sm text-stone-500">Disponible al habilitar el módulo de créditos.</p>
+      <section className="card mt-4">
+        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3">
+          <h2 className="font-semibold">Historial de créditos</h2>
+          {isStaff && !c.lista_negra && (
+            <Link to={`/creditos/nuevo?cliente_id=${c.id}`}>
+              <Button size="sm">Nuevo crédito</Button>
+            </Link>
+          )}
+        </div>
+        {historial?.length ? <CreditosTable items={historial} showCliente={false} /> : <Empty>Sin créditos registrados.</Empty>}
       </section>
 
       <Modal open={editar} onClose={() => setEditar(false)} title="Editar cliente" wide>

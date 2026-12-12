@@ -71,13 +71,21 @@ def upload_logo(file: UploadFile, db: DbSession, admin: AdminUser, request: Requ
 # ---------- Parámetros ----------
 @router.get("/parametros", response_model=list[s.ParametroOut])
 def list_parametros(db: DbSession, _: CurrentUser) -> list[Parametro]:
-    return list(db.scalars(select(Parametro).order_by(Parametro.clave)))
+    return list(
+        db.scalars(
+            select(Parametro)
+            .where(~Parametro.clave.startswith("_", autoescape=True))
+            .order_by(Parametro.clave)
+        )
+    )
 
 
 @router.put("/parametros/{clave}", response_model=s.ParametroOut)
 def put_parametro(
     clave: str, data: s.ParametroIn, db: DbSession, admin: AdminUser, request: Request
 ) -> Parametro:
+    if clave.startswith("_"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Registro no encontrado")
     p = _get_or_404(db, Parametro, clave)
     antes = p.valor
     # Normaliza números a string decimal para no perder precisión en JSON.

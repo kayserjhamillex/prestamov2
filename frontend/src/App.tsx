@@ -9,6 +9,10 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { ClienteDetailPage } from '@/features/clientes/ClienteDetailPage'
 import { ClientesPage } from '@/features/clientes/ClientesPage'
 import { ConfigPage } from '@/features/config/ConfigPage'
+import { CreditoDetailPage } from '@/features/creditos/CreditoDetailPage'
+import { CreditosPage } from '@/features/creditos/CreditosPage'
+import { NuevoCreditoPage } from '@/features/creditos/NuevoCreditoPage'
+import { VerificarCreditoPage } from '@/features/public/VerificarCreditoPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
 import { useAuth } from '@/stores/auth'
@@ -37,6 +41,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/verificar/credito/:token" element={<VerificarCreditoPage />} />
       <Route
         element={
           <RequireAuth>
@@ -47,6 +52,16 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="clientes" element={<ClientesPage />} />
         <Route path="clientes/:id" element={<ClienteDetailPage />} />
+        <Route path="creditos" element={<CreditosPage />} />
+        <Route
+          path="creditos/nuevo"
+          element={
+            <RequireRole roles={['ADMIN', 'CAJERO']}>
+              <NuevoCreditoPage />
+            </RequireRole>
+          }
+        />
+        <Route path="creditos/:id" element={<CreditoDetailPage />} />
         <Route
           path="usuarios"
           element={

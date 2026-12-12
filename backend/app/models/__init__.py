@@ -12,9 +12,16 @@ from app.models.configuracion import (
     TramoMora,
     Zona,
 )
+from app.models.credito import Credito, Cuota, EstadoCuota, Kardex, MedioPago, TipoKardex
 from app.models.usuario import RefreshToken, Rol, Usuario, usuario_zonas
 
 __all__ = [
+    "Credito",
+    "Cuota",
+    "EstadoCuota",
+    "Kardex",
+    "MedioPago",
+    "TipoKardex",
     "Auditoria",
     "Aval",
     "Calificacion",

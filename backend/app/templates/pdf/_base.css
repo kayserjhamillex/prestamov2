@@ -1,0 +1,27 @@
+@page { size: A4; margin: 14mm 12mm 16mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #777; font-family: "DejaVu Sans", Arial, sans-serif; } }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #1c1917; margin: 0; }
+.head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #14532d; padding-bottom: 6px; margin-bottom: 10px; }
+.head .emp { display: flex; gap: 10px; align-items: center; }
+.head img.logo { max-height: 46px; max-width: 120px; }
+.head .rs { font-size: 12pt; font-weight: bold; color: #14532d; }
+.head .sub { font-size: 8pt; color: #57534e; }
+.doc { text-align: right; }
+.doc .t { font-size: 13pt; font-weight: bold; letter-spacing: .5px; }
+.doc .c { font-size: 10pt; font-weight: bold; color: #14532d; }
+.grid { display: flex; gap: 14px; margin-bottom: 10px; }
+.grid dl { flex: 1; margin: 0; display: grid; grid-template-columns: 34% 66%; row-gap: 2px; }
+dt { color: #57534e; } dd { margin: 0; font-weight: bold; }
+table { width: 100%; border-collapse: collapse; }
+th { background: #14532d; color: #fff; font-weight: normal; font-size: 8pt; padding: 3px 4px; text-align: right; }
+td { padding: 2px 4px; border-bottom: 0.5px solid #e7e5e4; text-align: right; font-variant-numeric: tabular-nums; }
+th.l, td.l { text-align: left; }
+tr:nth-child(even) td { background: #fafaf9; }
+tfoot td { font-weight: bold; border-top: 1px solid #1c1917; background: #fff !important; }
+.box { border: 1px solid #d6d3d1; border-radius: 4px; padding: 6px 8px; margin-top: 10px; font-size: 8pt; }
+.firmas { display: flex; justify-content: space-around; margin-top: 46px; text-align: center; font-size: 8pt; }
+.firmas div { width: 38%; border-top: 1px solid #1c1917; padding-top: 3px; }
+.qr { display: table; font-size: 7pt; color: #57534e; }
+.qr img { display: table-cell; width: 70px; height: 70px; vertical-align: middle; }
+.qr div { display: table-cell; vertical-align: middle; padding-left: 10px; }
+.alerta { color: #b91c1c; font-weight: bold; }

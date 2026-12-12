@@ -75,7 +75,11 @@ def listar(
         q = q.strip()
         like = f"%{q}%"
         stmt = stmt.where(
-            or_(Cliente.dni.startswith(q), Cliente.apellidos.ilike(like), Cliente.nombres.ilike(like))
+            or_(
+                Cliente.dni.startswith(q, autoescape=True),
+                Cliente.apellidos.ilike(like),
+                Cliente.nombres.ilike(like),
+            )
         )
     if zona_id:
         stmt = stmt.where(Cliente.zona_id == zona_id)

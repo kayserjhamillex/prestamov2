@@ -122,3 +122,118 @@ export interface Cliente extends ClienteListItem {
   aval: Aval | null
   created_at: string
 }
+
+export type EstadoCredito = 'VIGENTE' | 'EN_MORA' | 'VENCIDO' | 'CANCELADO' | 'REFINANCIADO' | 'CASTIGADO'
+export type MedioPago = 'EFECTIVO' | 'YAPE' | 'PLIN' | 'TRANSFERENCIA'
+
+export interface CuotaSimulada {
+  numero: number
+  fecha: string
+  capital: string
+  interes: string
+  cuota: string
+  saldo: string
+}
+
+export interface Simulacion {
+  monto: string
+  n_cuotas: number
+  frecuencia: Frecuencia
+  tasa_total: string
+  interes_total: string
+  total_pagar: string
+  cuota: string
+  capital_cuota: string
+  interes_cuota: string
+  ultima_cuota: string
+  fecha_desembolso: string
+  fecha_primera_cuota: string
+  fecha_fin: string
+  tem: string
+  tea: string
+  tcea: string
+  tope_tea: string
+  supera_tope_tea: boolean
+  cronograma: CuotaSimulada[]
+}
+
+export interface Cuota {
+  id: number
+  numero: number
+  fecha_vencimiento: string
+  capital: string
+  interes: string
+  monto: string
+  capital_pagado: string
+  interes_pagado: string
+  interes_descontado: string
+  mora_pagada: string
+  mora_condonada: string
+  saldo: string
+  estado: 'PENDIENTE' | 'PARCIAL' | 'PAGADA'
+  fecha_pago: string | null
+  dias_atraso: number
+  mora_pendiente: string
+}
+
+export interface CreditoListItem {
+  id: number
+  codigo: string | null
+  cliente: { id: number; dni: string | null; nombre_completo: string; celular: string | null; direccion: string | null; negocio: string | null }
+  cobrador: { id: number; nombre: string } | null
+  frecuencia: Frecuencia
+  n_cuotas: number
+  capital: string
+  cuota: string
+  total_pagar: string
+  saldo: string
+  cuotas_pagadas: number
+  fecha_desembolso: string
+  fecha_fin: string
+  estado: EstadoCredito
+  dias_atraso: number
+  es_migrado: boolean
+}
+
+export interface Credito extends CreditoListItem {
+  tasa_total: string
+  interes_total: string
+  saldo_capital: string
+  saldo_interes: string
+  fecha_primera_cuota: string
+  tem: string | null
+  tea: string | null
+  tcea: string | null
+  credito_origen_id: number | null
+  saldo_refinanciado: string
+  monto_entregado: string
+  medio_desembolso: MedioPago
+  num_operacion_desembolso: string | null
+  observaciones: string | null
+  token_publico: string
+  created_at: string
+  cuotas: Cuota[]
+  mora_pendiente: string
+  supera_tope_tea: boolean
+}
+
+export interface Liquidacion {
+  fecha: string
+  mora: string
+  capital: string
+  interes: string
+  descuento: string
+  total: string
+  deuda_sin_descuento: string
+}
+
+export interface KardexItem {
+  id: number
+  fecha: string
+  tipo: string
+  cargo: string
+  abono: string
+  saldo: string
+  pago_id: number | null
+  glosa: string
+}
