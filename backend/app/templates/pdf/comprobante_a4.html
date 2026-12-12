@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ p.comprobante }}</title>
+<style>{% include "_base.css" %}
+@page { size: A4; margin: 14mm 12mm; }
+.monto { font-size: 18pt; font-weight: bold; color: #14532d; }
+.anulado { color: #b91c1c; border: 2px solid #b91c1c; display: inline-block; padding: 2px 10px; font-weight: bold; font-size: 14pt; transform: rotate(-4deg); }
+</style></head>
+<body>
+<div class="head">
+  <div class="emp">
+    {% if logo %}<img class="logo" src="{{ logo }}">{% endif %}
+    <div>
+      <div class="rs">{{ emp.nombre_comercial or emp.razon_social }}</div>
+      <div class="sub">{{ emp.razon_social }}{% if emp.ruc %} · RUC {{ emp.ruc }}{% endif %}</div>
+      <div class="sub">{{ emp.direccion }}{% if emp.telefono %} · Tel. {{ emp.telefono }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="doc"><div class="t">RECIBO DE PAGO</div><div class="c">{{ p.comprobante }}</div></div>
+</div>
+{% if p.anulado %}<p><span class="anulado">ANULADO</span> {{ p.motivo_anulacion }}</p>{% endif %}
+<div class="grid">
+  <dl>
+    <dt>Cliente</dt><dd>{{ cli.nombre_completo }}</dd>
+    <dt>DNI</dt><dd>{{ dni or "—" }}</dd>
+    <dt>Crédito</dt><dd>{{ c.codigo }}</dd>
+    <dt>Cobrador</dt><dd>{{ p.cobrador.nombre }}</dd>
+  </dl>
+  <dl>
+    <dt>Fecha y hora</dt><dd>{{ p.fecha_hora|fecha }}</dd>
+    <dt>Medio</dt><dd>{{ p.medio.value }}{% if p.num_operacion %} · Op. {{ p.num_operacion }}{% endif %}</dd>
+    <dt>Monto pagado</dt><dd class="monto">{{ p.monto|soles }}</dd>
+  </dl>
+</div>
+<table>
+  <thead><tr><th class="l">Cuota</th><th>Mora</th><th>Interés</th><th>Capital</th><th>Descuento</th><th class="l">Situación</th></tr></thead>
+  <tbody>
+  {% for d in p.detalle %}
+    <tr><td class="l">{{ d.numero }}</td><td>{{ d.mora|num }}</td><td>{{ d.interes|num }}</td><td>{{ d.capital|num }}</td><td>{{ d.descuento|num }}</td>
+        <td class="l">{{ "Cancelada" if d.completo_cuota else "Abono parcial" }}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td class="l">Total</td><td>{{ p.aplicado_mora|num }}</td><td>{{ p.aplicado_interes|num }}</td><td>{{ p.aplicado_capital|num }}</td><td>{{ p.descuento|num }}</td><td></td></tr></tfoot>
+</table>
+<div class="grid" style="margin-top:12px">
+  <dl>
+    <dt>Saldo anterior</dt><dd>{{ p.saldo_anterior|soles }}</dd>
+    <dt>Saldo nuevo</dt><dd>{{ p.saldo_nuevo|soles }}</dd>
+    <dt>Cuotas restantes</dt><dd>{{ p.cuotas_restantes }} de {{ c.n_cuotas }}</dd>
+  </dl>
+  <div class="qr"><img src="{{ qr }}"><div>Verifique este comprobante<br>{{ url }}</div></div>
+</div>
+<div class="firmas"><div>Recibí conforme · {{ p.cobrador.nombre }}</div><div>{{ cli.nombre_completo }}</div></div>
+</body></html>

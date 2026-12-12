@@ -14,6 +14,8 @@ import { CreditosPage } from '@/features/creditos/CreditosPage'
 import { NuevoCreditoPage } from '@/features/creditos/NuevoCreditoPage'
 import { VerificarCreditoPage } from '@/features/public/VerificarCreditoPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { CobrarPage } from '@/features/pagos/CobrarPage'
+import { PagosPage } from '@/features/pagos/PagosPage'
 import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
 import { useAuth } from '@/stores/auth'
 
@@ -62,6 +64,15 @@ export default function App() {
           }
         />
         <Route path="creditos/:id" element={<CreditoDetailPage />} />
+        <Route path="pagos" element={<PagosPage />} />
+        <Route
+          path="cobrar"
+          element={
+            <RequireRole roles={['ADMIN', 'CAJERO', 'COBRADOR']}>
+              <CobrarPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="usuarios"
           element={

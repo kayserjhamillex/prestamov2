@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { AlertTriangle, ArrowLeft, FileText, RefreshCw, ScrollText, Skull } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, FileText, HandHeart, RefreshCw, ScrollText, Skull } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, errorMessage } from '@/api/client'
 import { downloadPdf } from '@/api/hooks'
-import type { Credito, KardexItem, Liquidacion } from '@/api/types'
+import type { Credito, KardexItem, Liquidacion, Pago } from '@/api/types'
+import { AnularModal, PagosTable } from '@/features/pagos/PagosPage'
+import { ReciboModal } from '@/features/pagos/ReciboModal'
 import { Badge, Button, ESTADO_LABEL, ESTADO_TONE, Field, Modal, PageHeader, Spinner, Stat } from '@/components/ui'
 import { fecha, fechaHora, money, pct } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
@@ -17,7 +19,12 @@ export function CreditoDetailPage() {
   const id = Number(useParams().id)
   const rol = useAuth((s) => s.user?.rol)
   const qc = useQueryClient()
-  const [tab, setTab] = useState<'cuotas' | 'kardex'>('cuotas')
+  const [tab, setTab] = useState<'cuotas' | 'pagos' | 'kardex'>('cuotas')
+  const [verPago, setVerPago] = useState<Pago | null>(null)
+  const [anularPago, setAnularPago] = useState<Pago | null>(null)
+  const [condonar, setCondonar] = useState(false)
+  const [condMonto, setCondMonto] = useState('')
+  const [condMotivo, setCondMotivo] = useState('')
   const [castigo, setCastigo] = useState(false)
   const [motivo, setMotivo] = useState('')
 
@@ -29,6 +36,11 @@ export function CreditoDetailPage() {
     queryKey: ['credito', id, 'kardex'],
     queryFn: async () => (await api.get<KardexItem[]>(`/creditos/${id}/kardex`)).data,
     enabled: tab === 'kardex',
+  })
+  const { data: pagos } = useQuery({
+    queryKey: ['pagos', 'credito', id],
+    queryFn: async () => (await api.get<Pago[]>(`/creditos/${id}/pagos`)).data,
+    enabled: tab === 'pagos',
   })
   const activo = !!c && ACTIVOS.includes(c.estado)
   const { data: liq } = useQuery({
@@ -44,6 +56,19 @@ export function CreditoDetailPage() {
       qc.invalidateQueries({ queryKey: ['creditos'] })
       setCastigo(false)
       toast.success('Crédito castigado')
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+
+  const condonarMut = useMutation({
+    mutationFn: async () =>
+      (await api.post<{ monto: string }>(`/creditos/${id}/condonar`, { monto: condMonto || null, motivo: condMotivo })).data,
+    onSuccess: (r) => {
+      toast.success(`Mora condonada: ${money(r.monto)}`)
+      qc.invalidateQueries({ queryKey: ['credito', id] })
+      setCondonar(false)
+      setCondMonto('')
+      setCondMotivo('')
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
@@ -64,6 +89,18 @@ export function CreditoDetailPage() {
         subtitle={`${c.cliente.nombre_completo} · DNI ${c.cliente.dni ?? '—'}`}
         actions={
           <>
+            {activo && rol !== 'ANALISTA' && (
+              <Link to={`/cobrar?credito=${c.id}`}>
+                <Button>
+                  <Banknote className="size-4" /> Cobrar
+                </Button>
+              </Link>
+            )}
+            {rol === 'ADMIN' && activo && Number(c.mora_pendiente) > 0 && (
+              <Button variant="secondary" onClick={() => setCondonar(true)}>
+                <HandHeart className="size-4" /> Condonar mora
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => pdf('cronograma')}>
               <FileText className="size-4" /> Cronograma
             </Button>
@@ -140,7 +177,7 @@ export function CreditoDetailPage() {
       </div>
 
       <div className="mb-3 flex gap-1 border-b border-stone-200">
-        {(['cuotas', 'kardex'] as const).map((t) => (
+        {(['cuotas', 'pagos', 'kardex'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -149,13 +186,19 @@ export function CreditoDetailPage() {
               tab === t ? 'border-brand-800 font-medium text-brand-900' : 'border-transparent text-stone-500',
             )}
           >
-            {t === 'cuotas' ? 'Cronograma' : 'Kardex'}
+            {{ cuotas: 'Cronograma', pagos: 'Pagos', kardex: 'Kardex' }[t]}
           </button>
         ))}
       </div>
 
       <div className="card overflow-x-auto">
-        {tab === 'cuotas' ? (
+        {tab === 'pagos' ? (
+          pagos?.length ? (
+            <PagosTable items={pagos} onVer={setVerPago} onAnular={rol === 'ADMIN' ? setAnularPago : undefined} />
+          ) : (
+            <div className="px-4 py-10 text-center text-sm text-stone-500">Sin pagos registrados.</div>
+          )
+        ) : tab === 'cuotas' ? (
           <table className="w-full text-sm">
             <thead className="bg-stone-50 text-right text-xs text-stone-500 uppercase">
               <tr>
@@ -229,6 +272,27 @@ export function CreditoDetailPage() {
         )}
       </div>
 
+      <ReciboModal pago={verPago} onClose={() => setVerPago(null)} />
+      <AnularModal pago={anularPago} onClose={() => setAnularPago(null)} />
+      <Modal open={condonar} onClose={() => setCondonar(false)} title="Condonar mora">
+        <p className="mb-3 text-sm text-stone-600">
+          Mora pendiente: <strong>{money(c.mora_pendiente)}</strong>. Se condona desde la cuota más antigua. Queda registrado con su
+          motivo en el kardex y la auditoría.
+        </p>
+        <div className="space-y-3">
+          <Field label="Monto (vacío = toda la mora)">
+            <input className="input tabular" type="number" step="0.10" min="0" value={condMonto} onChange={(e) => setCondMonto(e.target.value)} />
+          </Field>
+          <Field label="Motivo *">
+            <textarea className="input" rows={3} value={condMotivo} onChange={(e) => setCondMotivo(e.target.value)} />
+          </Field>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button disabled={condMotivo.trim().length < 5} loading={condonarMut.isPending} onClick={() => condonarMut.mutate()}>
+            Condonar
+          </Button>
+        </div>
+      </Modal>
       <Modal open={castigo} onClose={() => setCastigo(false)} title="Castigar crédito">
         <p className="mb-3 text-sm text-stone-600">
           El saldo de {money(c.saldo)} se dará por incobrable. Esta acción queda auditada y no se puede deshacer.

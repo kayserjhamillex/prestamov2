@@ -237,3 +237,56 @@ export interface KardexItem {
   pago_id: number | null
   glosa: string
 }
+
+export interface Distribucion {
+  numero: number
+  mora: string
+  interes: string
+  capital: string
+  descuento: string
+  completo_cuota: boolean
+}
+
+export interface PagoPreview {
+  fecha: string
+  monto: string
+  mora: string
+  interes: string
+  capital: string
+  descuento: string
+  saldo_anterior: string
+  saldo_nuevo: string
+  deuda_total: string
+  cuotas_restantes: number
+  detalle: Distribucion[]
+}
+
+export interface Pago {
+  id: number
+  comprobante: string
+  credito: { id: number; codigo: string | null; cliente_id: number }
+  cliente_nombre: string
+  cliente_celular: string | null
+  tipo: 'NORMAL' | 'CANCELACION_TOTAL'
+  fecha_hora: string
+  fecha_corte: string
+  monto: string
+  medio: MedioPago
+  num_operacion: string | null
+  aplicado_mora: string
+  aplicado_interes: string
+  aplicado_capital: string
+  descuento: string
+  saldo_anterior: string
+  saldo_nuevo: string
+  cuotas_restantes: number
+  cobrador: { id: number; nombre: string }
+  token_publico: string
+  observacion: string | null
+  anulado: boolean
+  anulado_at: string | null
+  motivo_anulacion: string | null
+  detalle: Distribucion[]
+  whatsapp_url: string | null
+  comprobante_url: string
+}

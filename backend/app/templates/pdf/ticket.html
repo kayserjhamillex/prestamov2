@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ p.comprobante }}</title>
+<style>
+@page { size: {{ ancho }}mm {{ alto }}mm; margin: 3mm {{ 3 if compacto else 4 }}mm; }
+body { font-family: "DejaVu Sans Mono", "DejaVu Sans", monospace; font-size: {{ 7 if compacto else 8 }}pt; color: #000; margin: 0; }
+.c { text-align: center; } .r { text-align: right; } .b { font-weight: bold; }
+.big { font-size: {{ 10 if compacto else 12 }}pt; font-weight: bold; }
+hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 0.5px 0; vertical-align: top; }
+img.logo { max-width: 60%; max-height: 18mm; }
+img.qr { width: {{ 22 if compacto else 26 }}mm; }
+.anulado { border: 2px solid #000; text-align: center; font-weight: bold; font-size: 12pt; padding: 2px; margin: 4px 0; }
+</style></head>
+<body>
+<div class="c">
+  {% if logo %}<img class="logo" src="{{ logo }}"><br>{% endif %}
+  <div class="b">{{ emp.nombre_comercial or emp.razon_social }}</div>
+  {% if emp.ruc %}RUC {{ emp.ruc }}<br>{% endif %}{{ emp.direccion }}{% if emp.telefono %}<br>Tel. {{ emp.telefono }}{% endif %}
+</div>
+<hr>
+<div class="c b">RECIBO DE PAGO<br>{{ p.comprobante }}</div>
+{% if p.anulado %}<div class="anulado">ANULADO</div>{% endif %}
+<hr>
+<table>
+  <tr><td>Fecha</td><td class="r">{{ p.fecha_hora|fecha }}</td></tr>
+  <tr><td>Cliente</td><td class="r">{{ cli.nombre_completo }}</td></tr>
+  <tr><td>DNI</td><td class="r">{{ dni or "—" }}</td></tr>
+  <tr><td>Crédito</td><td class="r">{{ c.codigo }}</td></tr>
+  <tr><td>Medio</td><td class="r">{{ p.medio.value }}{% if p.num_operacion %} {{ p.num_operacion }}{% endif %}</td></tr>
+</table>
+<hr>
+<table>
+  <tr><td class="big">PAGADO</td><td class="r big">{{ p.monto|soles }}</td></tr>
+  {% if p.aplicado_mora %}<tr><td>Mora</td><td class="r">{{ p.aplicado_mora|num }}</td></tr>{% endif %}
+  <tr><td>Interés</td><td class="r">{{ p.aplicado_interes|num }}</td></tr>
+  <tr><td>Capital</td><td class="r">{{ p.aplicado_capital|num }}</td></tr>
+  {% if p.descuento %}<tr><td>Descuento int.</td><td class="r">{{ p.descuento|num }}</td></tr>{% endif %}
+</table>
+<hr>
+{% if cubiertas %}<div>Cuotas pagadas: {{ cubiertas|join(", ") }}</div>{% endif %}
+{% if parciales %}<div>Abono parcial cuota: {{ parciales|join(", ") }}</div>{% endif %}
+<table>
+  <tr><td>Saldo anterior</td><td class="r">{{ p.saldo_anterior|soles }}</td></tr>
+  <tr><td class="b">Saldo nuevo</td><td class="r b">{{ p.saldo_nuevo|soles }}</td></tr>
+  <tr><td>Cuotas restantes</td><td class="r">{{ p.cuotas_restantes }} de {{ c.n_cuotas }}</td></tr>
+</table>
+<hr>
+<div>Cobrador: {{ p.cobrador.nombre }}</div>
+<div class="c" style="margin-top:4px"><img class="qr" src="{{ qr }}"><br>Verifique su comprobante</div>
+<div class="c" style="margin-top:3px">¡Gracias por su puntualidad!</div>
+</body></html>
