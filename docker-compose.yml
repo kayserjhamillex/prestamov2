@@ -71,7 +71,9 @@ services:
       TZ: America/Lima
     volumes:
       - ./deploy/backup/backup.sh:/backup.sh:ro
+      - ./deploy/backup/restore.sh:/restore.sh:ro
       - credidiario_backups:/backups
+      - credidiario_uploads:/uploads
     entrypoint: ["sh", "-c", "echo '0 2 * * * sh /backup.sh >> /proc/1/fd/1 2>&1' | crontab - && crond -f -l 8"]
     networks: [credidiario-net]
 

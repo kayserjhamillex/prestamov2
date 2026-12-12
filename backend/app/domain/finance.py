@@ -508,3 +508,57 @@ def calcular_renovacion(capital_nuevo: Decimal, saldo_anterior: Decimal) -> Reno
             f"El nuevo monto (S/ {capital_nuevo}) no cubre el saldo anterior (S/ {saldo_anterior})"
         )
     return Renovacion(capital_nuevo, saldo_anterior, capital_nuevo - saldo_anterior)
+
+
+# --------------------------------------------------------------------------- migración desde Excel
+@dataclass(frozen=True)
+class PlanMigrado:
+    n_cuotas: int
+    pagadas: int  # cuotas ya canceladas antes de migrar
+    cuotas: list[tuple[Decimal, Decimal]]  # (capital, interés) de TODAS las cuotas, en orden
+    total_pagar: Decimal
+    capital: Decimal
+    interes_total: Decimal
+    ajustado: bool  # el plazo informado no alcanzaba para el saldo y se amplió
+
+
+def plan_migrado(n_cuotas: int, cuota: Decimal, saldo: Decimal, tasa_total: Decimal) -> PlanMigrado:
+    """Reconstruye un crédito del Excel a partir de plazo, cuota y saldo actual.
+
+    Cuotas restantes = ceil(saldo / cuota); la última absorbe la diferencia. Las anteriores se
+    consideran pagadas. Capital e interés de cada cuota se separan con la tasa del plazo
+    (cuota / (1 + tasa)), porque el Excel no guarda el capital original.
+    """
+    cuota, saldo = D(cuota), D(saldo)
+    if n_cuotas < 1 or cuota <= 0 or saldo <= 0:
+        raise FinanceError("Plazo, cuota y saldo deben ser mayores que cero")
+    restantes = int((saldo / cuota).to_integral_value(rounding=ROUND_CEILING))
+    ajustado = restantes > n_cuotas
+    n = max(n_cuotas, restantes)
+    pagadas = n - restantes
+    montos = [cuota] * (n - 1) + [money(saldo - cuota * (restantes - 1))]
+    factor = 1 + D(tasa_total)
+    filas: list[tuple[Decimal, Decimal]] = []
+    for m in montos:
+        cap = money(m / factor)
+        filas.append((cap, money(m - cap)))
+    capital = sum((c for c, _ in filas), ZERO)
+    interes = sum((i for _, i in filas), ZERO)
+    return PlanMigrado(n, pagadas, filas, capital + interes, capital, interes, ajustado)
+
+
+def fechas_hacia_atras(
+    desde: date, n: int, frecuencia: Frecuencia, feriados: Iterable[date] = ()
+) -> list[date]:
+    """`n` fechas de cobro anteriores a `desde`, en orden cronológico (para cuotas ya pagadas)."""
+    fer = set(feriados)
+    out: list[date] = []
+    d = desde
+    paso = {Frecuencia.DIARIO: 1, Frecuencia.SEMANAL: 7, Frecuencia.QUINCENAL: 14}[frecuencia]
+    while len(out) < n:
+        d -= timedelta(days=paso)
+        if frecuencia == Frecuencia.DIARIO:
+            while not es_habil(d, fer):
+                d -= timedelta(days=1)
+        out.append(d)
+    return list(reversed(out))

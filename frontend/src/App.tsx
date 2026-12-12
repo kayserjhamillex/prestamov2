@@ -15,6 +15,7 @@ import { NuevoCreditoPage } from '@/features/creditos/NuevoCreditoPage'
 import { VerificarCreditoPage } from '@/features/public/VerificarCreditoPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { AlertasPage } from '@/features/alertas/AlertasPage'
+import { ImportacionPage } from '@/features/importacion/ImportacionPage'
 import { CajaPage } from '@/features/caja/CajaPage'
 import { ReportesPage } from '@/features/reportes/ReportesPage'
 import { CobrarPage } from '@/features/pagos/CobrarPage'
@@ -71,6 +72,14 @@ export default function App() {
         <Route path="pagos" element={<PagosPage />} />
         <Route path="reportes" element={<ReportesPage />} />
         <Route path="alertas" element={<AlertasPage />} />
+        <Route
+          path="importacion"
+          element={
+            <RequireRole roles={['ADMIN']}>
+              <ImportacionPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="ruta"
           element={

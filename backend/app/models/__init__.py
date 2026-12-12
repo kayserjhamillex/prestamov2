@@ -27,10 +27,12 @@ from app.models.configuracion import (
     Zona,
 )
 from app.models.credito import Credito, Cuota, EstadoCuota, Kardex, MedioPago, TipoKardex
+from app.models.importacion import Importacion
 from app.models.pago import Condonacion, Pago, PagoDetalle, TipoPago
 from app.models.usuario import RefreshToken, Rol, Usuario, usuario_zonas
 
 __all__ = [
+    "Importacion",
     "ArqueoDetalle",
     "Caja",
     "CajaMovimiento",

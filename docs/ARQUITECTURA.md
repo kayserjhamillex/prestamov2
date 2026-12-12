@@ -135,3 +135,33 @@ pagos *─1 caja_sesiones
 - **Canales de envío** detrás de una interfaz (`Canal`): links `wa.me` (cada apertura queda registrada para marcar "recordado hoy") y webhook JSON firmado con HMAC-SHA256 (`X-CrediDiario-Signature`, secreto `WEBHOOK_SECRET`) para N8N o un puente a WhatsApp Cloud API. Todo envío queda en `notificaciones` y en auditoría.
 - **Gráficos** en SVG propio (sin dependencias): un solo eje, tooltip, leyenda con ≥ 2 series y vista de tabla en cada gráfico; paleta validada para daltonismo.
 
+
+### Importación del Excel, datos demo y backups (Fase 6)
+
+- **Importador** (`services/importador.py`, menú *Importar Excel*, solo ADMIN):
+  - Detecta la hoja de cartera por sus encabezados. Si hay varias, usa la de fecha más reciente.
+  - Cruza el celular y la referencia «SE COBRA EN» con las hojas de contactos. Acepta el nombre exacto o uno que empiece igual; si la coincidencia es ambigua, la deja en blanco.
+  - El archivo no se guarda en el servidor. La vista previa se revalida en el servidor después de cada edición y se confirma en una sola transacción.
+  - Queda registro en la tabla `importaciones` y en la auditoría.
+- **Crédito migrado** (`es_migrado`, código `MG…`, `finance.plan_migrado`):
+  - Cuotas restantes = ⌈saldo ÷ cuota⌉. Si superan el plazo del Excel, el plazo se amplía con advertencia.
+  - Cuotas pagadas = plazo − restantes. Se marcan PAGADA con fecha de pago igual a la de vencimiento, y se fechan hacia atrás desde la primera cuota pendiente.
+  - La última cuota ajusta el redondeo para que el saldo del sistema sea exactamente el del Excel.
+  - El capital y el interés de cada cuota salen de dividir por (1 + tasa del plazo).
+  - No se crea movimiento de caja, porque el dinero se entregó antes del sistema.
+  - Kardex MIGRACION por el saldo.
+  - La mora del Excel no se migra: queda como advertencia y se negocia o condona aparte.
+- **Ranking**: las cuotas de un crédito migrado que vencieron antes de la migración no cuentan para la puntualidad, porque se desconoce cuándo se pagaron.
+- **Grupo MORA del Excel** (deudas negociadas): se importa como diario con advertencia, para que el administrador ajuste plazo y frecuencia.
+- **Seed** (`app/seed.py`):
+  - Usa los mismos servicios que la operación real.
+  - Es determinista (`random.Random(2026)`).
+  - Borra los movimientos de caja pendientes que genera la historia simulada.
+  - Se bloquea si la base tiene clientes o está en producción.
+- **Backups**:
+  - `pg_dump -Fc` más un tar de `uploads/` todos los días a las 2:00. Se escribe primero a `.tmp` y se renombra.
+  - `restore.sh` pide `--confirmar`, exige que no haya conexiones abiertas, guarda un backup previo y restaura con `--single-transaction`.
+- **Proxy**:
+  - nginx resuelve la IP real del cliente confiando solo en proxies de red privada.
+  - Reescribe `X-Forwarded-For` en vez de anexarlo, así la IP de la auditoría no se puede falsificar.
+  - Respeta `X-Forwarded-Proto` de Traefik.

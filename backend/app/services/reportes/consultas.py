@@ -569,10 +569,13 @@ def ranking(db: Session, user: Usuario, f: Filtros) -> Reporte:
         s["creditos"] += 1
         s["atraso"] = max(s["atraso"], c.dias_atraso if c.estado in ACTIVOS else 0)
         s["activo"] = s["activo"] or c.estado in ACTIVOS
+        migrado_el = c.created_at.astimezone(TZ).date() if c.es_migrado and c.created_at else None
         for q in c.cuotas:
             s["mora_pagada"] += q.mora_pagada
             if q.fecha_vencimiento > hoy:
                 continue
+            if migrado_el and q.fecha_vencimiento < migrado_el:
+                continue  # pagada antes de migrar: no se sabe si fue puntual
             if c.estado.value in ("REFINANCIADO", "CASTIGADO") and q.fecha_pago is None:
                 continue
             s["vencidas"] += 1

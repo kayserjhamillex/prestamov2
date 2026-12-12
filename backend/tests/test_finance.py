@@ -3,6 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
+from app.domain import finance as fin
 from app.domain.finance import (
     CuotaEstado,
     EstadoCredito,
@@ -234,3 +235,37 @@ def test_renovacion_con_saldo_anterior():
     assert r.monto_entregado == D("2199.50")
     with pytest.raises(FinanceError):
         calcular_renovacion(D("500"), D("800"))
+
+
+# ------------------------------------------------------------------ migración desde el Excel
+def test_plan_migrado_fila_real_del_excel():
+    """LIST: DELGADO HINOSTROZA HEYDY, 52 cuotas de 25.10, saldo 1800 → 72 restantes > 52."""
+    p = fin.plan_migrado(52, D("25.10"), D("1800"), fin.tasa_por_plazo(52))
+    assert p.ajustado and p.n_cuotas == 72 and p.pagadas == 0
+    assert p.total_pagar == D("1800.00")
+
+
+def test_plan_migrado_reparte_pagadas_y_ultima_cuota():
+    # 26 cuotas de 29.70 con saldo 770 → 26 restantes (25 × 29.70 = 742.50; última 27.50)
+    p = fin.plan_migrado(26, D("29.70"), D("770"), fin.tasa_por_plazo(26))
+    assert p.n_cuotas == 26 and p.pagadas == 0 and not p.ajustado
+    assert sum(c + i for c, i in p.cuotas) == D("29.70") * 25 + D("27.50")
+    # saldo menor: 26 cuotas de 12.80, saldo 266 → 21 restantes, 5 pagadas
+    q = fin.plan_migrado(26, D("12.80"), D("266"), fin.tasa_por_plazo(26))
+    assert q.pagadas == 5 and q.n_cuotas == 26
+    restante = sum(c + i for c, i in q.cuotas[q.pagadas :])
+    assert restante == D("266.00")
+    cap, inte = q.cuotas[0]
+    assert cap + inte == D("12.80") and cap == D("11.64")  # 12.80 / 1.10
+
+
+def test_plan_migrado_rechaza_datos_invalidos():
+    with pytest.raises(fin.FinanceError):
+        fin.plan_migrado(26, D("0"), D("100"), D("0.10"))
+
+
+def test_fechas_hacia_atras_salta_domingos():
+    sabado = date(2026, 12, 12)
+    lunes = date(2026, 12, 14)
+    assert fin.fechas_hacia_atras(lunes, 2, fin.Frecuencia.DIARIO) == [date(2026, 12, 11), sabado]
+    assert fin.fechas_hacia_atras(lunes, 2, fin.Frecuencia.SEMANAL) == [date(2026, 11, 30), date(2026, 12, 7)]

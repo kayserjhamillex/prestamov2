@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BarChart3, Bell, Banknote, HandCoins, LayoutDashboard, LogOut, Menu, Receipt, Route, Settings, UserCog, Users, Wallet } from 'lucide-react'
+import { BarChart3, Bell, Banknote, FileSpreadsheet, HandCoins, LayoutDashboard, LogOut, Menu, Receipt, Route, Settings, UserCog, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOffline } from '@/lib/offline'
 import { useState, type ComponentType } from 'react'
@@ -27,6 +27,7 @@ const NAV: NavItem[] = [
   { to: '/reportes', label: 'Reportes', icon: BarChart3 },
   { to: '/alertas', label: 'Alertas', icon: Bell },
   { to: '/usuarios', label: 'Usuarios', icon: UserCog, roles: ['ADMIN', 'CAJERO'] },
+  { to: '/importacion', label: 'Importar Excel', icon: FileSpreadsheet, roles: ['ADMIN'] },
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['ADMIN'] },
 ]
 
