@@ -1,8 +1,25 @@
 import clsx from 'clsx'
-import { BarChart3, Bell, Banknote, FileSpreadsheet, HandCoins, LayoutDashboard, LogOut, Menu, Receipt, Route, Settings, UserCog, Users, Wallet } from 'lucide-react'
+import {
+  BarChart3,
+  Bell,
+  Banknote,
+  FileSpreadsheet,
+  HandCoins,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Receipt,
+  Route,
+  Settings,
+  UserCog,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useOffline } from '@/lib/offline'
-import { useState, type ComponentType } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
 import type { Rol } from '@/api/types'
@@ -31,10 +48,32 @@ const NAV: NavItem[] = [
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['ADMIN'] },
 ]
 
+const CLAVE_COLAPSADO = 'credidiario:sidebar-colapsado'
+
+/** Etiqueta flotante a la derecha del ícono; solo en escritorio y con el menú contraído. */
+function Tooltip({ visible, children }: { visible: boolean; children: ReactNode }) {
+  if (!visible) return null
+  return (
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 rounded-md bg-stone-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg lg:group-hover:block lg:group-focus-visible:block"
+    >
+      {children}
+    </span>
+  )
+}
+
 export function Layout() {
   const { user, refreshToken, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [colapsado, setColapsado] = useState(() => localStorage.getItem(CLAVE_COLAPSADO) === '1')
+  const alternar = () => {
+    setColapsado((v) => {
+      localStorage.setItem(CLAVE_COLAPSADO, v ? '0' : '1')
+      return !v
+    })
+  }
   const { pendientes } = useOffline()
 
   const salir = async () => {
@@ -54,15 +93,32 @@ export function Layout() {
     <div className="flex h-full">
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-brand-900 text-brand-50 transition-transform lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-brand-900 text-brand-50 transition-[transform,width] duration-200 lg:relative lg:z-30 lg:translate-x-0',
           open ? 'translate-x-0' : '-translate-x-full',
+          colapsado && 'lg:w-16',
         )}
       >
-        <div className="px-5 py-5">
-          <div className="text-lg font-bold tracking-tight">CrediDiario</div>
-          <div className="text-xs text-brand-100/70">Créditos diarios · Huancayo</div>
+        <div className={clsx('flex items-start justify-between gap-2 px-5 py-5', colapsado && 'lg:flex-col lg:items-center lg:px-2')}>
+          <div className={clsx(colapsado && 'lg:hidden')}>
+            <div className="text-lg font-bold tracking-tight">CrediDiario</div>
+            <div className="text-xs text-brand-100/70">Créditos diarios · Huancayo</div>
+          </div>
+          {colapsado && (
+            <div className="hidden size-9 items-center justify-center rounded-md bg-white/10 text-sm font-bold lg:flex" aria-hidden>
+              CD
+            </div>
+          )}
+          <button
+            onClick={alternar}
+            aria-label={colapsado ? 'Expandir menú' : 'Contraer menú'}
+            aria-expanded={!colapsado}
+            className="group relative hidden rounded-md p-1.5 text-brand-100/70 hover:bg-white/10 hover:text-white lg:block"
+          >
+            {colapsado ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+            <Tooltip visible={colapsado}>Expandir menú</Tooltip>
+          </button>
         </div>
-        <nav className="flex-1 space-y-0.5 px-3">
+        <nav className={clsx('flex-1 space-y-0.5 px-3', colapsado && 'lg:px-2')}>
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -71,21 +127,45 @@ export function Layout() {
               onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 clsx(
-                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition',
+                  'group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition',
+                  colapsado && 'lg:justify-center lg:px-0 lg:py-2.5',
                   isActive ? 'bg-white/15 font-medium text-white' : 'text-brand-100/80 hover:bg-white/10',
                 )
               }
             >
-              <Icon className="size-4" />
-              {label}
+              <Icon className={clsx('size-4 shrink-0', colapsado && 'lg:size-5')} />
+              {/* Con el menú contraído el texto sigue en el DOM (sr-only) para lectores de pantalla. */}
+              <span className={clsx(colapsado && 'lg:sr-only')}>{label}</span>
+              <Tooltip visible={colapsado}>{label}</Tooltip>
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-white/10 px-5 py-4 text-sm">
-          <div className="font-medium">{user?.nombre}</div>
-          <div className="text-xs text-brand-100/70">{user && ROL_LABEL[user.rol]}</div>
-          <button onClick={salir} className="mt-3 flex items-center gap-2 text-xs text-brand-100/80 hover:text-white">
-            <LogOut className="size-3.5" /> Cerrar sesión
+        <div className={clsx('border-t border-white/10 px-5 py-4 text-sm', colapsado && 'lg:flex lg:flex-col lg:items-center lg:px-2')}>
+          <div className={clsx(colapsado && 'lg:hidden')}>
+            <div className="font-medium">{user?.nombre}</div>
+            <div className="text-xs text-brand-100/70">{user && ROL_LABEL[user.rol]}</div>
+          </div>
+          {colapsado && (
+            <div className="group relative hidden lg:block">
+              <div className="flex size-9 items-center justify-center rounded-full bg-white/15 text-sm font-semibold" aria-hidden>
+                {user?.nombre?.trim().charAt(0).toUpperCase()}
+              </div>
+              <Tooltip visible>
+                {user?.nombre} · {user && ROL_LABEL[user.rol]}
+              </Tooltip>
+            </div>
+          )}
+          <button
+            onClick={salir}
+            aria-label="Cerrar sesión"
+            className={clsx(
+              'group relative mt-3 flex items-center gap-2 text-xs text-brand-100/80 hover:text-white',
+              colapsado && 'lg:rounded-md lg:p-2 lg:hover:bg-white/10',
+            )}
+          >
+            <LogOut className={clsx('size-3.5', colapsado && 'lg:size-4')} />
+            <span className={clsx(colapsado && 'lg:sr-only')}>Cerrar sesión</span>
+            <Tooltip visible={colapsado}>Cerrar sesión</Tooltip>
           </button>
         </div>
       </aside>
