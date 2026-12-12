@@ -39,7 +39,15 @@ cp ../.env.example .env        # ajuste DATABASE_URL=postgresql+psycopg://credid
 cd frontend && npm install && npm run dev
 ```
 
-En Windows, WeasyPrint necesita GTK para generar los PDF. Si no lo tiene, todo lo demás funciona y los PDF se prueban dentro de Docker.
+**PDF en Windows:** WeasyPrint necesita librerías de Linux (Pango/Cairo). Para que contratos, cronogramas, comprobantes y reportes salgan en PDF real, corra la API de desarrollo en Docker, con la misma imagen de producción, en lugar de `uvicorn` local:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --build   # API en http://localhost:8000, recarga al editar backend/app
+docker compose -f docker-compose.dev.yml logs -f
+docker compose -f docker-compose.dev.yml down
+```
+
+Usa `backend/.env` y la base `credidiario-dev-db`. Si aun así la API corre sin esas librerías, la app abre la versión para imprimir del documento.
 
 ### Datos de demostración
 

@@ -1,0 +1,31 @@
+# API de DESARROLLO dentro de Docker: misma imagen que producción (trae Pango/Cairo), así que
+# contratos, cronogramas, comprobantes y reportes salen en PDF real también en Windows.
+#
+#   docker compose -f docker-compose.dev.yml up -d --build    # http://localhost:8000
+#   docker compose -f docker-compose.dev.yml logs -f
+#
+# El código de backend/ se monta en el contenedor y uvicorn recarga con cada cambio.
+# Usa backend/.env y la base de desarrollo del host (contenedor credidiario-dev-db, puerto 55432).
+name: credidiario-dev
+
+services:
+  credidiario-api-dev:
+    build: ./backend
+    image: credidiario-api:dev
+    env_file: ./backend/.env
+    environment:
+      # Dentro del contenedor "localhost" es el propio contenedor: la base está en el host.
+      DATABASE_URL: postgresql+psycopg://credidiario:credidiario@host.docker.internal:55432/credidiario
+      UPLOAD_DIR: /app/uploads
+      TZ: America/Lima
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - ./backend/uploads:/app/uploads
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "alembic upgrade head && python -m app.cli init &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"
