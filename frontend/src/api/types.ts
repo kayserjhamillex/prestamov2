@@ -290,3 +290,96 @@ export interface Pago {
   whatsapp_url: string | null
   comprobante_url: string
 }
+
+export type ConceptoMov = 'PAGO' | 'DESEMBOLSO' | 'GASTO' | 'TRANSFERENCIA' | 'ANULACION' | 'AJUSTE'
+
+export interface CajaMovimiento {
+  id: number
+  fecha: string
+  tipo: 'INGRESO' | 'EGRESO'
+  concepto: ConceptoMov
+  medio: MedioPago
+  monto: string
+  glosa: string
+  pago_id: number | null
+  credito_id: number | null
+  categoria_id: number | null
+}
+
+export interface CajaSesion {
+  id: number
+  caja: { id: number; nombre: string; tipo: string }
+  usuario: { id: number; nombre: string }
+  fecha: string
+  apertura_at: string
+  cierre_at: string | null
+  estado: 'ABIERTA' | 'CERRADA'
+  monto_inicial: string
+  esperado_efectivo: string | null
+  esperado_yape: string | null
+  esperado_plin: string | null
+  esperado_transferencia: string | null
+  contado_efectivo: string | null
+  contado_yape: string | null
+  contado_plin: string | null
+  contado_transferencia: string | null
+  diferencia: string | null
+  observacion: string | null
+}
+
+export interface CajaSesionDetalle extends CajaSesion {
+  resumen: {
+    esperado: Record<MedioPago, string>
+    esperado_digital: string
+    ingresos: string
+    egresos: string
+    por_concepto: Record<string, string>
+  }
+  movimientos: CajaMovimiento[]
+  arqueo: { denominacion: string; cantidad: number; subtotal: string }[]
+}
+
+export interface CajaActual {
+  sesion: CajaSesionDetalle | null
+  pendientes: number
+  pendientes_monto: string
+}
+
+export interface Denominacion {
+  valor: string
+  tipo: string
+  activo: boolean
+}
+
+export interface CategoriaGasto {
+  id: number
+  nombre: string
+  activo: boolean
+}
+
+export interface RutaItem {
+  credito_id: number
+  codigo: string | null
+  cliente_id: number
+  cliente: string
+  celular: string | null
+  direccion: string | null
+  referencia: string | null
+  negocio: string | null
+  zona: string | null
+  lat: string | null
+  lng: string | null
+  cuota: string
+  saldo: string
+  vencido: string
+  mora: string
+  a_cobrar: string
+  cuotas_vencidas: number
+  dias_atraso: number
+  estado: EstadoCredito
+  frecuencia: string
+  visita_hoy: 'PAGO' | 'PARCIAL' | 'NO_PAGO' | null
+  promesa_hoy: boolean
+}
+
+export type MotivoNoPago = 'NO_ESTABA' | 'SIN_DINERO' | 'PROMESA' | 'OTRO'

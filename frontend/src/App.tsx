@@ -14,7 +14,9 @@ import { CreditosPage } from '@/features/creditos/CreditosPage'
 import { NuevoCreditoPage } from '@/features/creditos/NuevoCreditoPage'
 import { VerificarCreditoPage } from '@/features/public/VerificarCreditoPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { CajaPage } from '@/features/caja/CajaPage'
 import { CobrarPage } from '@/features/pagos/CobrarPage'
+import { RutaPage } from '@/features/ruta/RutaPage'
 import { PagosPage } from '@/features/pagos/PagosPage'
 import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
 import { useAuth } from '@/stores/auth'
@@ -51,7 +53,7 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route index element={<Inicio />} />
         <Route path="clientes" element={<ClientesPage />} />
         <Route path="clientes/:id" element={<ClienteDetailPage />} />
         <Route path="creditos" element={<CreditosPage />} />
@@ -65,6 +67,22 @@ export default function App() {
         />
         <Route path="creditos/:id" element={<CreditoDetailPage />} />
         <Route path="pagos" element={<PagosPage />} />
+        <Route
+          path="ruta"
+          element={
+            <RequireRole roles={['ADMIN', 'CAJERO', 'COBRADOR']}>
+              <RutaPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="caja"
+          element={
+            <RequireRole roles={['ADMIN', 'CAJERO', 'COBRADOR']}>
+              <CajaPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="cobrar"
           element={
@@ -93,4 +111,10 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+}
+
+/** El cobrador trabaja en la calle: su inicio es la ruta del día. */
+function Inicio() {
+  const rol = useAuth((s) => s.user?.rol)
+  return rol === 'COBRADOR' ? <Navigate to="/ruta" replace /> : <DashboardPage />
 }

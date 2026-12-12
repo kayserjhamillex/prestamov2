@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Cierre de caja {{ s.id }}</title>
+<style>{% include "_base.css" %}
+@page { size: A4; margin: 12mm; }
+.dif-neg { color: #b91c1c; font-weight: bold; }
+.dif-pos { color: #1d4ed8; font-weight: bold; }
+h3 { font-size: 10pt; color: #14532d; margin: 12px 0 4px; }
+.small td { font-size: 7.5pt; }
+.res { width: 60%; }
+</style></head>
+<body>
+<div class="head">
+  <div class="emp">
+    {% if logo %}<img class="logo" src="{{ logo }}">{% endif %}
+    <div>
+      <div class="rs">{{ emp.nombre_comercial or emp.razon_social }}</div>
+      <div class="sub">{{ emp.razon_social }}{% if emp.ruc %} · RUC {{ emp.ruc }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="doc"><div class="t">{{ "CIERRE" if s.estado.value == "CERRADA" else "ESTADO" }} DE CAJA</div><div class="c">N.º {{ s.id }}</div></div>
+</div>
+<div class="grid">
+  <dl>
+    <dt>Caja</dt><dd>{{ s.caja.nombre }}</dd>
+    <dt>Responsable</dt><dd>{{ s.usuario.nombre }}</dd>
+    <dt>Fecha</dt><dd>{{ s.fecha|fecha }}</dd>
+  </dl>
+  <dl>
+    <dt>Apertura</dt><dd>{{ s.apertura_at|fecha }}</dd>
+    <dt>Cierre</dt><dd>{{ s.cierre_at|fecha if s.cierre_at else "— abierta —" }}</dd>
+    <dt>Cerrado por</dt><dd>{{ cerrado_por.nombre if cerrado_por else "—" }}</dd>
+  </dl>
+</div>
+
+<h3>Resumen</h3>
+<table class="res">
+  <tr><td class="l">Monto inicial (efectivo)</td><td>{{ s.monto_inicial|soles }}</td></tr>
+  {% for k, v in d.resumen.por_concepto.items() %}
+  <tr><td class="l">{{ "(+)" if k.startswith("INGRESO") else "(−)" }} {{ conceptos.get(k, k) }}</td><td>{{ v|soles }}</td></tr>
+  {% endfor %}
+</table>
+
+<h3>Arqueo</h3>
+<table>
+  <thead><tr><th class="l">Medio</th><th>Sistema</th><th>Contado</th><th>Diferencia</th></tr></thead>
+  <tbody>
+  {% for medio, esp, cont in [("Efectivo", s.esperado_efectivo, s.contado_efectivo), ("Yape", s.esperado_yape, s.contado_yape), ("Plin", s.esperado_plin, s.contado_plin), ("Transferencia", s.esperado_transferencia, s.contado_transferencia)] %}
+  {% set e = esp if esp is not none else d.resumen.esperado[medio.upper()] %}
+  <tr><td class="l">{{ medio }}</td><td>{{ e|soles }}</td>
+      <td>{{ cont|soles if cont is not none else "—" }}</td>
+      <td>{{ (cont - e)|soles if cont is not none else "—" }}</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if s.diferencia is not none %}
+  <tfoot><tr><td colspan="3">{{ "FALTANTE" if s.diferencia < 0 else ("SOBRANTE" if s.diferencia > 0 else "CUADRA") }}</td>
+    <td class="{{ 'dif-neg' if s.diferencia < 0 else ('dif-pos' if s.diferencia > 0 else '') }}">{{ s.diferencia|soles }}</td></tr></tfoot>
+  {% endif %}
+</table>
+
+{% if d.arqueo %}
+<h3>Conteo de efectivo</h3>
+<table>
+  <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+  <tbody>{% for a in d.arqueo %}<tr><td>{{ a.denominacion|soles }}</td><td>{{ a.cantidad }}</td><td>{{ a.subtotal|soles }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="2">Total efectivo</td><td>{{ s.contado_efectivo|soles }}</td></tr></tfoot>
+</table>
+{% endif %}
+
+<h3>Movimientos ({{ d.movimientos|length }})</h3>
+<table class="small">
+  <thead><tr><th class="l">Hora</th><th class="l">Concepto</th><th class="l">Medio</th><th class="l">Detalle</th><th>Ingreso</th><th>Egreso</th></tr></thead>
+  <tbody>
+  {% for m in d.movimientos %}
+  <tr><td class="l">{{ m.fecha.astimezone(tz).strftime("%d/%m %H:%M") if tz else m.fecha }}</td><td class="l">{{ m.concepto.value }}{% if m.categoria_id %} · {{ cats.get(m.categoria_id, "") }}{% endif %}</td>
+      <td class="l">{{ m.medio.value }}</td><td class="l">{{ m.glosa }}</td>
+      <td>{{ m.monto|num if m.tipo.value == "INGRESO" else "" }}</td>
+      <td>{{ m.monto|num if m.tipo.value == "EGRESO" else "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if s.observacion %}<p><b>Observación:</b> {{ s.observacion }}</p>{% endif %}
+<div class="firmas"><div>Responsable de caja</div><div>Administración</div></div>
+</body></html>

@@ -25,7 +25,9 @@ from app.models import (
     Usuario,
 )
 from app.schemas.pago import PagoCreate, PagoPreviewIn
+from app.services import caja as caja_svc
 from app.services import creditos as csvc
+from app.services import ruta as ruta_svc
 from app.services.config_loader import ConfigFinanciera, load_config
 
 DIAS_MAX_OFFLINE = 7
@@ -134,6 +136,9 @@ def registrar_pago(db: Session, credito: Credito, data: PagoCreate, user: Usuari
     cfg = load_config(db)
     corte = fecha_corte(data.fecha, user)
     antes = csvc.to_estado(credito.cuotas)
+    esperado_hoy = sum((e.saldo for e in antes if e.fecha <= corte), ZERO) + sum(
+        (e.mora_pend(corte, cfg.tramos, cfg.gracia) for e in antes), ZERO
+    )
     est, res = _simular(credito, data, corte, cfg)
     desc = _descuentos_por_cuota(antes, est)
     saldo_ant = sum((e.saldo for e in antes), ZERO)
@@ -185,6 +190,10 @@ def registrar_pago(db: Session, credito: Credito, data: PagoCreate, user: Usuari
         return previo, False
 
     csvc.volcar_estado(credito.cuotas, est)
+    caja_svc.registrar_cobro(db, pago)
+    ruta_svc.resolver_promesas(db, credito.id, corte)
+    if data.registrar_visita:
+        ruta_svc.visita_por_pago(db, pago, credito, esperado_hoy, user)
     if res.descuento > 0:
         csvc.registrar_kardex(db, credito, TipoKardex.DESCUENTO, abono=res.descuento, usuario=user,
                               pago_id=pago.id, glosa=f"Descuento por cancelación anticipada {pago.comprobante}")  # fmt: skip
@@ -225,6 +234,7 @@ def anular_pago(db: Session, pago: Pago, credito: Credito, motivo: str, admin: U
             c.estado = (
                 EstadoCuota.PARCIAL if c.capital_pagado + c.interes_pagado > 0 else EstadoCuota.PENDIENTE
             )
+    caja_svc.revertir_cobro(db, pago)
     pago.anulado = True
     pago.anulado_por = admin.id
     pago.anulado_at = datetime.now(UTC)

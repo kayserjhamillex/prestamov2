@@ -52,7 +52,7 @@ class Pago(Base):
     saldo_nuevo: Mapped[Money]
     cuotas_restantes: Mapped[int] = mapped_column(Integer)
     cobrador_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
-    caja_sesion_id: Mapped[int | None] = mapped_column(Integer, index=True)  # FK en Fase 4
+    caja_sesion_id: Mapped[int | None] = mapped_column(ForeignKey("caja_sesiones.id"), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(64), unique=True)
     token_publico: Mapped[str] = mapped_column(String(32), unique=True, default=lambda: uuid.uuid4().hex)
     lat: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))

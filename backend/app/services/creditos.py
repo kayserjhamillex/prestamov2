@@ -269,6 +269,10 @@ def crear_credito(db: Session, data: CreditoCreate, user: Usuario) -> Credito:
         + (f" (entregado S/ {ren.monto_entregado}, cancela {origen.codigo})" if origen else ""),
     )  # fmt: skip
 
+    from app.services import caja as caja_svc
+
+    caja_svc.registrar_desembolso(db, credito, user)
+
     if origen is not None:
         est = to_estado(origen.cuotas)
         res = fin.aplicar_cancelacion_total(
@@ -322,5 +326,8 @@ def asegurar_estados_hoy(db: Session) -> None:
     if marca.valor == hoy.isoformat():
         return
     actualizar_estados(db, hoy)
+    from app.services.ruta import marcar_promesas_vencidas
+
+    marcar_promesas_vencidas(db, hoy)
     marca.valor = hoy.isoformat()
     db.commit()

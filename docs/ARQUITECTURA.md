@@ -83,12 +83,12 @@ Montos `NUMERIC(12,2)`, tasas `NUMERIC(9,6)`, fechas con zona `America/Lima`.
 - **pago_detalle** (id, pago_id, cuota_id, mora, interes, capital)
 - **condonaciones** (id, credito_id, cuota_id, monto, motivo, usuario_id, fecha)
 - **kardex** (id, credito_id, fecha, tipo[DESEMBOLSO|PAGO|ANULACION|CONDONACION|REFINANCIACION|CASTIGO|MIGRACION], debe, haber, saldo, pago_id, usuario_id, glosa)
-- **visitas** (id, credito_id, cobrador_id, fecha, resultado[PAGO|NO_PAGO|PARCIAL], motivo, fecha_promesa, monto_promesa, pago_id, lat, lng)
+- **visitas** (id, credito_id, cobrador_id, fecha, resultado[PAGO|NO_PAGO|PARCIAL], motivo[NO_ESTABA|SIN_DINERO|PROMESA|OTRO], fecha_promesa, monto_promesa, promesa_cumplida, pago_id, monto_esperado, lat, lng, idempotency_key UQ)
 
 ### Caja
 - **cajas** (id, nombre, tipo[OFICINA|COBRADOR], usuario_id)
-- **caja_sesiones** (id, caja_id, usuario_id, apertura_at, monto_inicial, cierre_at, esperado_efectivo, esperado_digital, contado_efectivo, contado_digital, diferencia, estado[ABIERTA|CERRADA], observacion)
-- **caja_movimientos** (id, sesion_id, tipo[INGRESO|EGRESO], concepto[PAGO|DESEMBOLSO|GASTO|TRANSFERENCIA|AJUSTE], medio, monto, categoria_id, pago_id, credito_id, sesion_destino_id, glosa, usuario_id, fecha)
+- **caja_sesiones** (id, caja_id, usuario_id, fecha, apertura_at, monto_inicial, cierre_at, esperado_{efectivo,yape,plin,transferencia}, contado_{efectivo,yape,plin,transferencia}, diferencia, estado[ABIERTA|CERRADA], observacion, cerrado_por)
+- **caja_movimientos** (id, sesion_id NULL=pendiente, tipo[INGRESO|EGRESO], concepto[PAGO|DESEMBOLSO|GASTO|TRANSFERENCIA|ANULACION|AJUSTE], medio, monto, categoria_id, pago_id, credito_id, sesion_contraparte_id, glosa, usuario_id, fecha)
 - **arqueo_detalle** (sesion_id, denominacion, cantidad, subtotal)
 
 ### Transversal
@@ -110,3 +110,16 @@ pagos *─1 caja_sesiones
 - La mora se calcula al vuelo (fecha de corte) y se congela en `pago_detalle` al cobrar.
 - Pagos con `SELECT … FOR UPDATE` sobre el crédito + `idempotency_key` UQ (offline PWA sin duplicados).
 - Nada se borra: pagos anulados con reverso en kardex y caja.
+
+### Caja y cobranza en campo (Fase 4)
+- **Una caja por usuario** (oficina o cobrador), creada al abrir la primera vez. Solo una sesión abierta por usuario.
+- **El dinero nunca queda fuera de un arqueo**: todo cobro, desembolso o reverso genera un movimiento. Si el usuario no tiene caja abierta, el movimiento queda *pendiente* (`sesion_id NULL`) y se incorpora a su próxima apertura.
+- El **esperado** se calcula siempre desde los movimientos (monto inicial + ingresos − egresos por medio); al cerrar se congela junto al conteo por denominación. Una diferencia distinta de cero exige observación.
+- **Bloqueo de la sesión** (`FOR UPDATE`) al registrar movimientos y al cerrar: un cobro concurrente con el cierre entra antes o queda pendiente, nunca se pierde (test en PostgreSQL).
+- **Anulación**: si la sesión del cobro sigue abierta, el egreso de reverso va ahí; si ya cerró, queda pendiente para la siguiente caja del mismo usuario (el cierre ya firmado no se altera).
+- Gastos con categoría obligatoria; ajustes solo ADMIN; transferencias de efectivo entre cajas abiertas, con validación de saldo.
+- **Ruta del día**: créditos activos del cobrador (asignados o de sus zonas) con cuota de hoy, atrasos o promesa para hoy; muestra vencido + mora = a cobrar.
+- **Visitas**: el cobro desde la ruta registra la visita (PAGO si cubre lo exigible, PARCIAL si no). NO PAGÓ con motivo; PROMESA exige fecha. Un pago cumple las promesas vigentes; las vencidas sin pago se marcan incumplidas en el proceso diario.
+- **PWA sin señal**: la app (shell + assets) queda en caché del service worker; la API nunca se cachea ahí. La ruta del día se guarda en IndexedDB y los cobros/visitas sin señal van a una cola con su `idempotency_key` y la fecha real del cobro; se envían al volver la conexión (y cada 60 s). Errores de red se reintentan; rechazos del servidor quedan marcados para revisión. Cada operación queda atada al usuario que la registró y no se puede cerrar sesión con operaciones sin enviar.
+- Fecha de cobros offline: hasta 7 días atrás para no ADMIN (`DIAS_MAX_OFFLINE`).
+

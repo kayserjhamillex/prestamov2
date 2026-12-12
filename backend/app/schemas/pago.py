@@ -31,6 +31,7 @@ class PagoCreate(PagoBase):
     lat: Decimal | None = Field(default=None, ge=-90, le=90)
     lng: Decimal | None = Field(default=None, ge=-180, le=180)
     observacion: str | None = Field(default=None, max_length=250)
+    registrar_visita: bool = Field(default=False, description="Cobro desde la ruta: registra la visita")
 
     @model_validator(mode="after")
     def _operacion(self) -> "PagoCreate":

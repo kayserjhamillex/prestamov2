@@ -1,5 +1,7 @@
 import clsx from 'clsx'
-import { Banknote, HandCoins, LayoutDashboard, Receipt, LogOut, Menu, Settings, UserCog, Users } from 'lucide-react'
+import { Banknote, HandCoins, LayoutDashboard, LogOut, Menu, Receipt, Route, Settings, UserCog, Users, Wallet } from 'lucide-react'
+import { toast } from 'sonner'
+import { useOffline } from '@/lib/offline'
 import { useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
@@ -16,7 +18,9 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Inicio', icon: LayoutDashboard },
+  { to: '/ruta', label: 'Ruta de cobranza', icon: Route, roles: ['ADMIN', 'CAJERO', 'COBRADOR'] },
   { to: '/cobrar', label: 'Cobrar', icon: Banknote, roles: ['ADMIN', 'CAJERO', 'COBRADOR'] },
+  { to: '/caja', label: 'Caja', icon: Wallet, roles: ['ADMIN', 'CAJERO', 'COBRADOR'] },
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/creditos', label: 'Créditos', icon: HandCoins },
   { to: '/pagos', label: 'Pagos', icon: Receipt },
@@ -28,8 +32,14 @@ export function Layout() {
   const { user, refreshToken, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const { pendientes } = useOffline()
 
   const salir = async () => {
+    const mias = pendientes.filter((p) => p.usuario_id === user?.id && !p.error).length
+    if (mias) {
+      toast.error(`Tiene ${mias} operación(es) guardadas sin señal. Envíelas desde la Ruta antes de cerrar sesión.`)
+      return
+    }
     if (refreshToken) await api.post('/auth/logout', { refresh_token: refreshToken }).catch(() => undefined)
     logout()
     navigate('/login')

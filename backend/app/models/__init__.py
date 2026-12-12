@@ -1,4 +1,17 @@
 from app.models.auditoria import Auditoria
+from app.models.caja import (
+    ArqueoDetalle,
+    Caja,
+    CajaMovimiento,
+    CajaSesion,
+    ConceptoMovimiento,
+    EstadoSesion,
+    MotivoNoPago,
+    ResultadoVisita,
+    TipoCaja,
+    TipoMovimiento,
+    Visita,
+)
 from app.models.cliente import Aval, Calificacion, Cliente
 from app.models.configuracion import (
     CategoriaGasto,
@@ -17,6 +30,17 @@ from app.models.pago import Condonacion, Pago, PagoDetalle, TipoPago
 from app.models.usuario import RefreshToken, Rol, Usuario, usuario_zonas
 
 __all__ = [
+    "ArqueoDetalle",
+    "Caja",
+    "CajaMovimiento",
+    "CajaSesion",
+    "ConceptoMovimiento",
+    "EstadoSesion",
+    "MotivoNoPago",
+    "ResultadoVisita",
+    "TipoCaja",
+    "TipoMovimiento",
+    "Visita",
     "Condonacion",
     "Pago",
     "PagoDetalle",
