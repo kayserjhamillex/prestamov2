@@ -141,3 +141,20 @@ class Visita(Base):
     lng: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))
     observacion: Mapped[str | None] = mapped_column(String(250))
     idempotency_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+
+
+class Notificacion(Base):
+    """Recordatorios enviados o abiertos (link wa.me / webhook). Evita repetir y deja rastro."""
+
+    __tablename__ = "notificaciones"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    credito_id: Mapped[int] = mapped_column(ForeignKey("creditos.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20))  # VENCE_HOY | ATRASO | RENOVACION
+    canal: Mapped[str] = mapped_column(String(20))  # WHATSAPP_LINK | WEBHOOK
+    estado: Mapped[str] = mapped_column(String(20))  # ABIERTO | ENVIADO | ERROR
+    telefono: Mapped[str | None] = mapped_column(String(15))
+    mensaje: Mapped[str] = mapped_column(String(1000))
+    detalle: Mapped[str | None] = mapped_column(String(500))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)

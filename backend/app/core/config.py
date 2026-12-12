@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:5173"
     PUBLIC_BASE_URL: str = "http://localhost:5173"
+    # Firma HMAC-SHA256 de los webhooks salientes (cabecera X-CrediDiario-Signature).
+    WEBHOOK_SECRET: str = ""
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_MB: int = 5
     TIMEZONE: str = "America/Lima"

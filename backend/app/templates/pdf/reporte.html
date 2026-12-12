@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ r.titulo }}</title>
+<style>{% include "_base.css" %}
+@page { size: A4 {{ "landscape" if horizontal else "portrait" }}; margin: 11mm 10mm 14mm;
+  @bottom-left { content: "{{ r.titulo }} · generado {{ generado.strftime('%d/%m/%Y %H:%M') }}"; font-size: 7pt; color: #777; font-family: "DejaVu Sans", Arial, sans-serif; } }
+.kpis { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.kpi { border: 1px solid #d6d3d1; border-radius: 4px; padding: 5px 9px; min-width: 110px; }
+.kpi .l { font-size: 7pt; color: #57534e; }
+.kpi .v { font-size: 11pt; font-weight: bold; }
+.kpi .red { color: #b91c1c; } .kpi .green { color: #14532d; }
+h3 { font-size: 10pt; color: #14532d; margin: 12px 0 4px; page-break-after: avoid; }
+table { font-size: {{ "7pt" if horizontal else "8pt" }}; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+.nota { font-size: 7.5pt; color: #57534e; margin-top: 10px; }
+.vacio { color: #78716c; font-style: italic; }
+</style></head>
+<body>
+<div class="head">
+  <div class="emp">
+    {% if logo %}<img class="logo" src="{{ logo }}">{% endif %}
+    <div>
+      <div class="rs">{{ emp.nombre_comercial or emp.razon_social }}</div>
+      <div class="sub">{{ emp.razon_social }}{% if emp.ruc %} · RUC {{ emp.ruc }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="doc"><div class="t">{{ r.titulo|upper }}</div><div class="sub">{{ r.subtitulo }}</div></div>
+</div>
+<div class="kpis">
+{% for k in r.kpis %}<div class="kpi"><div class="l">{{ k.label }}</div><div class="v {{ k.tono or '' }}">{{ "S/ " if k.tipo == "money" }}{{ fmt(k.valor, k.tipo) }}</div></div>{% endfor %}
+</div>
+{% for t in r.tablas %}
+<h3>{{ t.titulo }}</h3>
+{% if t.filas %}
+<table>
+  <thead><tr>{% for c in t.columnas %}<th class="{{ 'l' if c.tipo in ('texto', 'fecha') }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for f in t.filas %}<tr>{% for c in t.columnas %}<td class="{{ 'l' if c.tipo in ('texto', 'fecha') }}">{{ fmt(f.get(c.key), c.tipo) }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody>
+  {% if t.totales %}<tfoot><tr>{% for c in t.columnas %}<td class="{{ 'l' if c.tipo in ('texto', 'fecha') }}">{{ fmt(t.totales.get(c.key), c.tipo) }}</td>{% endfor %}</tr></tfoot>{% endif %}
+</table>
+{% else %}<p class="vacio">Sin datos para los filtros seleccionados.</p>{% endif %}
+{% endfor %}
+{% if r.nota %}<p class="nota">{{ r.nota }}</p>{% endif %}
+</body></html>

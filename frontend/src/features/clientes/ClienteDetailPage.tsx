@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Ban, Camera, MapPin, MessageCircle, Pencil } from 'lucide-react'
+import { ArrowLeft, Ban, Camera, FileSpreadsheet, FileText, MapPin, MessageCircle, Pencil } from 'lucide-react'
+import { descargar } from '@/features/reportes/ReportesPage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -119,6 +120,12 @@ export function ClienteDetailPage() {
         subtitle={`DNI ${c.dni ?? '—'} · Cliente desde ${fecha(c.created_at)}`}
         actions={
           <>
+            <Button variant="secondary" onClick={() => descargar(`/reportes/cliente/${c.id}?formato=pdf`, `estado_cuenta_${c.id}.pdf`, true)}>
+              <FileText className="size-4" /> Estado de cuenta
+            </Button>
+            <Button variant="secondary" aria-label="Estado de cuenta en Excel" onClick={() => descargar(`/reportes/cliente/${c.id}?formato=xlsx`, `estado_cuenta_${c.id}.xlsx`, false)}>
+              <FileSpreadsheet className="size-4" />
+            </Button>
             {c.celular && (
               <a href={`https://wa.me/51${c.celular}`} target="_blank" rel="noreferrer">
                 <Button variant="secondary">

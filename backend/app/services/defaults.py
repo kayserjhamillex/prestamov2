@@ -40,6 +40,20 @@ DEFAULT_PARAMS: dict[str, tuple[object, str]] = {
         "",
         "Webhook (N8N / WhatsApp Cloud API) para recordatorios; vacío = solo links wa.me",
     ),
+    "plantilla_vence_hoy": (
+        "Hola {cliente}, le recordamos que hoy vence su cuota de {monto} del crédito {codigo}. Gracias. {empresa}",
+        "Recordatorio de cuota del día. Variables: {cliente} {monto} {codigo} {dias} {cuotas} {empresa}",
+    ),
+    "plantilla_atraso": (
+        "Hola {cliente}, su crédito {codigo} tiene {dias} días de atraso. Monto pendiente: {monto} "
+        "(incluye mora). Por favor regularice su pago. {empresa}",
+        "Recordatorio de atraso. Variables: {cliente} {monto} {codigo} {dias} {cuotas} {empresa}",
+    ),
+    "plantilla_renovacion": (
+        "Hola {cliente}, le quedan {cuotas} cuota(s) de su crédito {codigo}. Por su historial puede "
+        "renovar su crédito. Consúltenos. {empresa}",
+        "Oferta de renovación. Variables: {cliente} {monto} {codigo} {dias} {cuotas} {empresa}",
+    ),
 }
 
 DIARIO_PLAZOS = [26, 39, 52, 78, 104]

@@ -123,3 +123,15 @@ pagos *─1 caja_sesiones
 - **PWA sin señal**: la app (shell + assets) queda en caché del service worker; la API nunca se cachea ahí. La ruta del día se guarda en IndexedDB y los cobros/visitas sin señal van a una cola con su `idempotency_key` y la fecha real del cobro; se envían al volver la conexión (y cada 60 s). Errores de red se reintentan; rechazos del servidor quedan marcados para revisión. Cada operación queda atada al usuario que la registró y no se puede cerrar sesión con operaciones sin enviar.
 - Fecha de cobros offline: hasta 7 días atrás para no ADMIN (`DIAS_MAX_OFFLINE`).
 
+### Reportes, dashboard y alertas (Fase 5)
+- **Estructura común**: cada reporte devuelve KPIs + tablas con columnas tipadas (`money`, `int`, `pct`, `fecha`, `texto`) y totales. Un único renderizador produce JSON (pantalla), PDF (A4 vertical u horizontal según el ancho) y Excel (hoja Resumen + una hoja por tabla, con formatos numéricos y filtros). En JSON el dinero viaja como texto, nunca como float.
+- **Alcance**: los filtros (fechas, cobrador, zona, estado) se aplican sobre los créditos visibles del usuario; el cobrador queda forzado a sus propios créditos. Rentabilidad solo ADMIN/ANALISTA; colocaciones y ranking, sin cobradores.
+- **Cobrador responsable** de un crédito = el asignado al crédito o, si no hay, el del cliente.
+- Cartera y morosidad son **al día de hoy** (estado actual); cobranza, colocaciones, rentabilidad y productividad son **por periodo**.
+- **Programado** = cuotas que vencen en el periodo, excluyendo las de créditos cerrados antes (cancelación anticipada, refinanciación o castigo). La efectividad puede superar 100 % porque lo cobrado incluye atrasos y adelantos.
+- **Rentabilidad en base caja**: resultado = interés cobrado + mora cobrada − gastos de caja − capital castigado (no incluye costo de fondeo).
+- **Ranking**: puntualidad = cuotas pagadas hasta su vencimiento / cuotas vencidas (mínimo 5). Apto para renovar = puntualidad ≥ 90 % y sin atraso.
+- **Alertas**: vencen hoy (al día con cuota hoy), atrasados (> `alerta_atraso_dias`) y por terminar (≤ `alerta_por_terminar_cuotas`, al día). Mensajes desde plantillas editables (`plantilla_*`).
+- **Canales de envío** detrás de una interfaz (`Canal`): links `wa.me` (cada apertura queda registrada para marcar "recordado hoy") y webhook JSON firmado con HMAC-SHA256 (`X-CrediDiario-Signature`, secreto `WEBHOOK_SECRET`) para N8N o un puente a WhatsApp Cloud API. Todo envío queda en `notificaciones` y en auditoría.
+- **Gráficos** en SVG propio (sin dependencias): un solo eje, tooltip, leyenda con ≥ 2 series y vista de tabla en cada gráfico; paleta validada para daltonismo.
+
