@@ -31,6 +31,7 @@ class PagoCreate(PagoBase):
     lat: Decimal | None = Field(default=None, ge=-90, le=90)
     lng: Decimal | None = Field(default=None, ge=-180, le=180)
     observacion: str | None = Field(default=None, max_length=250)
+    evidencia_base64: str | None = Field(default=None, repr=False, description="Imagen JPG, PNG o WEBP en base64")
     registrar_visita: bool = Field(default=False, description="Cobro desde la ruta: registra la visita")
 
     @model_validator(mode="after")
@@ -111,6 +112,7 @@ class PagoOut(ORMModel):
     detalle: list[PagoDetalleOut] = []
     whatsapp_url: str | None = None
     comprobante_url: str = ""
+    tiene_evidencia: bool = False
 
 
 class AnulacionIn(BaseModel):

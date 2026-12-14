@@ -1,13 +1,19 @@
+from base64 import b64decode
+from binascii import Error as Base64Error
 from datetime import date
+from io import BytesIO
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from PIL import Image
 from sqlalchemy import or_, select
 
 from app.api.v1.creditos import get_credito_visible, scope_creditos
 from app.core.audit import audit
+from app.core.config import settings
 from app.core.deps import AdminUser, CurrentUser, DbSession, WriterUser
 from app.core.pagination import PageParams, page_params, paginate
+from app.core.uploads import image_extension
 from app.models import Cliente, Credito, MedioPago, Pago, Usuario
 from app.schemas.common import Page
 from app.schemas.pago import (
@@ -30,6 +36,25 @@ def _snap(p: Pago) -> dict:
             "mora": p.aplicado_mora, "interes": p.aplicado_interes, "capital": p.aplicado_capital,
             "descuento": p.descuento, "saldo_anterior": p.saldo_anterior, "saldo_nuevo": p.saldo_nuevo,
             "anulado": p.anulado}  # fmt: skip
+
+
+def _imagen_pago(encoded: str) -> tuple[str, bytes]:
+    max_mb = min(settings.MAX_UPLOAD_MB, 5)
+    max_bytes = max_mb * 1024 * 1024
+    if len(encoded) > 4 * ((max_bytes + 2) // 3):
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"La imagen supera {max_mb} MB")
+    try:
+        raw = b64decode(encoded, validate=True)
+    except (Base64Error, ValueError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Evidencia de imagen inválida") from exc
+    extension = image_extension(raw, max_mb)
+    media_type = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[extension]
+    try:
+        with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
+            image.verify()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Evidencia de imagen inválida") from exc
+    return media_type, raw
 
 
 def get_pago_visible(db: DbSession, pago_id: int, user: Usuario) -> Pago:
@@ -57,8 +82,10 @@ def registrar(
         db.rollback()
         response.status_code = status.HTTP_200_OK  # reintento idempotente (p. ej. sincronización offline)
         return svc.to_out(pago)
-    audit(db, user=user, accion="REGISTRAR_PAGO", entidad="pago", entidad_id=pago.id, despues=_snap(pago),
-          request=request)  # fmt: skip
+    if data.evidencia_base64 is not None:
+        pago.evidencia_tipo, pago.evidencia_imagen = _imagen_pago(data.evidencia_base64)
+    audit(db, user=user, accion="REGISTRAR_PAGO", entidad="pago", entidad_id=pago.id,
+          despues={**_snap(pago), "tiene_evidencia": pago.tiene_evidencia}, request=request)  # fmt: skip
     db.commit()
     return svc.to_out(pago)
 
@@ -103,6 +130,18 @@ def listar(
 @router.get("/{pago_id}", response_model=PagoOut)
 def detalle(pago_id: int, db: DbSession, user: CurrentUser) -> PagoOut:
     return svc.to_out(get_pago_visible(db, pago_id, user))
+
+
+@router.get("/{pago_id}/evidencia", response_class=Response)
+def evidencia(pago_id: int, db: DbSession, user: CurrentUser) -> Response:
+    pago = get_pago_visible(db, pago_id, user)
+    if not pago.tiene_evidencia:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El pago no tiene evidencia")
+    return Response(
+        pago.evidencia_imagen,
+        media_type=pago.evidencia_tipo,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.post("/{pago_id}/anular", response_model=PagoOut)

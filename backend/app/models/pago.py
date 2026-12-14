@@ -10,6 +10,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     UniqueConstraint,
@@ -58,6 +59,8 @@ class Pago(Base):
     lat: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))
     lng: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))
     observacion: Mapped[str | None] = mapped_column(String(250))
+    evidencia_tipo: Mapped[str | None] = mapped_column(String(20))
+    evidencia_imagen: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     anulado: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     anulado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     anulado_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -68,6 +71,10 @@ class Pago(Base):
     detalle: Mapped[list["PagoDetalle"]] = relationship(
         back_populates="pago", cascade="all, delete-orphan", lazy="selectin", order_by="PagoDetalle.numero"
     )
+
+    @property
+    def tiene_evidencia(self) -> bool:
+        return self.evidencia_tipo is not None
 
     @property
     def comprobante(self) -> str:

@@ -1,10 +1,14 @@
 import uuid
+from base64 import b64encode
 from datetime import date, timedelta
 from decimal import Decimal as D
+from io import BytesIO
 
 import pytest
+from PIL import Image
 
 from tests.conftest import login
+from tests.test_fase1_api import _crear_usuario
 
 
 @pytest.fixture()
@@ -67,6 +71,44 @@ def test_idempotencia_no_duplica(client, admin_h, credito):
     assert r1.status_code == 201 and r2.status_code == 200
     assert r1.json()["id"] == r2.json()["id"]
     assert len(client.get(f"/api/v1/creditos/{credito['id']}/pagos", headers=admin_h).json()) == 1
+
+
+def test_evidencia_de_pago_opcional_privada_e_idempotente(client, admin_h, credito):
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), "green").save(buffer, format="PNG")
+    raw = buffer.getvalue()
+    body = {
+        "credito_id": credito["id"], "monto": "127", "idempotency_key": uuid.uuid4().hex,
+        "evidencia_base64": b64encode(raw).decode("ascii"),
+    }
+    prefix = "/api/v1/pagos"
+    invalid = client.post(prefix, headers=admin_h, json={**body, "evidencia_base64": "invalid!"})
+    assert invalid.status_code == 422
+    assert client.get(f"/api/v1/creditos/{credito['id']}/pagos", headers=admin_h).json() == []
+
+    created = client.post(prefix, headers=admin_h, json=body)
+    assert created.status_code == 201
+    pago = created.json()
+    assert pago["tiene_evidencia"] is True
+    assert "evidencia_base64" not in pago
+    retried = client.post(prefix, headers=admin_h, json={**body, "evidencia_base64": None})
+    assert retried.status_code == 200 and retried.json()["id"] == pago["id"]
+    assert retried.json()["tiene_evidencia"] is True
+
+    path = f"{prefix}/{pago['id']}/evidencia"
+    assert client.get(path).status_code == 401
+    _crear_usuario(client, admin_h, "otro_cobrador", "COBRADOR")
+    fuera_de_zona = login(client, "otro_cobrador", "Clave1234")
+    assert client.get(path, headers=fuera_de_zona).status_code == 404
+    out = client.get(path, headers=admin_h)
+    assert out.status_code == 200
+    assert out.headers["content-type"] == "image/png"
+    assert out.headers["cache-control"] == "private, no-store"
+    assert out.content == raw
+
+    no_photo = _pagar(client, admin_h, credito["id"], 127)
+    assert no_photo.status_code == 201 and no_photo.json()["tiene_evidencia"] is False
+    assert client.get(f"{prefix}/{no_photo.json()['id']}/evidencia", headers=admin_h).status_code == 404
 
 
 def test_transferencia_exige_operacion_y_pago_excedido(client, admin_h, credito):

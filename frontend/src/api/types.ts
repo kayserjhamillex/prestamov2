@@ -262,6 +262,7 @@ export interface PagoPreview {
 }
 
 export interface Pago {
+  tiene_evidencia?: boolean
   id: number
   comprobante: string
   credito: { id: number; codigo: string | null; cliente_id: number }

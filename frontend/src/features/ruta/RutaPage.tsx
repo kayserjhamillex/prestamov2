@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { api, errorMessage } from '@/api/client'
 import type { MedioPago, MotivoNoPago, Pago, RutaItem } from '@/api/types'
 import { Badge, Button, Empty, Field, Modal, Spinner } from '@/components/ui'
+import { EvidenciaPago, leerEvidencia } from '@/features/pagos/EvidenciaPago'
 import { ReciboModal } from '@/features/pagos/ReciboModal'
 import { fechaHora, money } from '@/lib/format'
 import { descartar, encolar, esErrorDeRed, guardarRuta, hoyLima, leerRuta, nuevaKey, sincronizar, useOffline } from '@/lib/offline'
@@ -55,29 +56,47 @@ function CobroModal({ item, onClose, onPagado }: { item: RutaItem | null; onClos
   const [medio, setMedio] = useState<MedioPago>('EFECTIVO')
   const [op, setOp] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [evidencia, setEvidencia] = useState<File | null>(null)
+  const [key, setKey] = useState(nuevaKey)
   useEffect(() => {
     if (item) setMonto(Number(item.a_cobrar) > 0 ? item.a_cobrar : item.cuota)
     setMedio('EFECTIVO')
     setOp('')
+    setEvidencia(null)
+    setKey(nuevaKey())
   }, [item])
   if (!item) return null
 
   const registrar = async () => {
     setEnviando(true)
-    const pos = await gps()
-    const body = {
-      credito_id: item.credito_id,
-      monto,
-      medio,
-      num_operacion: op || null,
-      fecha: hoyLima(),
-      idempotency_key: nuevaKey(),
-      registrar_visita: true,
-      ...pos,
-    }
-    const encolarPago = async () => {
+    try {
+      const imagen = await leerEvidencia(evidencia)
+      const body = {
+        credito_id: item.credito_id,
+        monto,
+        medio,
+        num_operacion: op || null,
+        fecha: hoyLima(),
+        idempotency_key: key,
+        registrar_visita: true,
+        evidencia_base64: imagen,
+        ...await gps(),
+      }
+      if (navigator.onLine) {
+        try {
+          const { data } = await api.post<Pago>('/pagos', body)
+          onPagado(data)
+          onClose()
+          return
+        } catch (error) {
+          if (!esErrorDeRed(error)) {
+            toast.error(errorMessage(error))
+            return
+          }
+        }
+      }
       await encolar({
-        key: body.idempotency_key,
+        key,
         tipo: 'pago',
         body,
         credito_id: item.credito_id,
@@ -87,15 +106,8 @@ function CobroModal({ item, onClose, onPagado }: { item: RutaItem | null; onClos
       })
       toast.warning('Sin conexión: el cobro quedó guardado en el celular y se enviará al recuperar señal.')
       onClose()
-    }
-    try {
-      if (!navigator.onLine) return await encolarPago()
-      const { data } = await api.post<Pago>('/pagos', body)
-      onPagado(data)
-      onClose()
-    } catch (e) {
-      if (esErrorDeRed(e)) await encolarPago()
-      else toast.error(errorMessage(e))
+    } catch {
+      toast.error('No se pudo preparar o guardar el cobro en este dispositivo.')
     } finally {
       setEnviando(false)
     }
@@ -106,7 +118,7 @@ function CobroModal({ item, onClose, onPagado }: { item: RutaItem | null; onClos
     ...(Number(item.a_cobrar) > Number(item.cuota) ? [{ label: `Todo lo vencido ${money(item.a_cobrar)}`, v: item.a_cobrar }] : []),
   ]
   return (
-    <Modal open onClose={onClose} title={`Cobrar · ${item.cliente}`}>
+    <Modal open onClose={() => !enviando && onClose()} title={`Cobrar · ${item.cliente}`}>
       <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
         <div className="rounded bg-stone-50 p-2">
           <div className="text-stone-500">Vencido</div>
@@ -153,6 +165,9 @@ function CobroModal({ item, onClose, onPagado }: { item: RutaItem | null; onClos
           </Field>
         </div>
       )}
+      <div className="mt-3">
+        <EvidenciaPago key={item.credito_id} file={evidencia} onChange={setEvidencia} disabled={enviando} />
+      </div>
       <p className="mt-3 text-xs text-stone-500">
         El sistema aplica primero la mora y luego las cuotas más antiguas. El comprobante se emite al registrarse en el servidor.
       </p>

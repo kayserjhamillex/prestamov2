@@ -8,6 +8,7 @@ import { api, errorMessage } from '@/api/client'
 import type { Credito, CreditoListItem, MedioPago, Page, Pago, PagoPreview } from '@/api/types'
 import { Badge, Button, Empty, ESTADO_LABEL, ESTADO_TONE, Field, PageHeader, Spinner, Stat } from '@/components/ui'
 import { fecha, money } from '@/lib/format'
+import { EvidenciaPago, leerEvidencia } from './EvidenciaPago'
 import { ReciboModal } from './ReciboModal'
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '')
@@ -66,6 +67,7 @@ export function CobrarPage() {
   const [medio, setMedio] = useState<MedioPago>('EFECTIVO')
   const [operacion, setOperacion] = useState('')
   const [key, setKey] = useState(newKey)
+  const [evidencia, setEvidencia] = useState<File | null>(null)
   const [recibo, setRecibo] = useState<Pago | null>(null)
 
   const { data: c, isLoading } = useQuery({
@@ -77,6 +79,7 @@ export function CobrarPage() {
   useEffect(() => {
     setMonto('')
     setTotal(false)
+    setEvidencia(null)
     setKey(newKey())
   }, [creditoId])
 
@@ -102,6 +105,7 @@ export function CobrarPage() {
           medio,
           num_operacion: operacion || null,
           idempotency_key: key,
+          evidencia_base64: await leerEvidencia(evidencia),
         })
       ).data,
     onSuccess: (p) => {
@@ -110,12 +114,13 @@ export function CobrarPage() {
       setMonto('')
       setTotal(false)
       setOperacion('')
+      setEvidencia(null)
       qc.invalidateQueries({ queryKey: ['credito', creditoId] })
       qc.invalidateQueries({ queryKey: ['creditos'] })
       qc.invalidateQueries({ queryKey: ['pagos'] })
       toast.success(`Pago registrado: ${p.comprobante}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => toast.error(e instanceof Error && e.name === 'Error' ? e.message : errorMessage(e)),
   })
 
   const rapido = (v: number) => {
@@ -142,7 +147,7 @@ export function CobrarPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={ESTADO_TONE[c.estado]}>{ESTADO_LABEL[c.estado]}</Badge>
-                <Button variant="ghost" size="sm" onClick={() => setParams({})}>
+                <Button variant="ghost" size="sm" disabled={pagar.isPending} onClick={() => setParams({})}>
                   Cambiar
                 </Button>
               </div>
@@ -244,6 +249,8 @@ export function CobrarPage() {
                 <input className="input" value={operacion} onChange={(e) => setOperacion(e.target.value)} />
               </Field>
             )}
+
+            <EvidenciaPago key={creditoId} file={evidencia} onChange={setEvidencia} disabled={pagar.isPending} />
 
             {valido && previewError && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">{errorMessage(previewError)}</p>}
             {valido && preview && (

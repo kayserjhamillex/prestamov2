@@ -1,6 +1,8 @@
-import { MessageCircle, Printer } from 'lucide-react'
+import { ImageIcon, MessageCircle, Printer } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
+import { api, errorMessage } from '@/api/client'
 import { downloadPdf } from '@/api/hooks'
 import type { Pago } from '@/api/types'
 import { Badge, Button, Modal } from '@/components/ui'
@@ -9,6 +11,38 @@ import { fechaHora, money } from '@/lib/format'
 export function abrirComprobante(p: Pago, formato: 'ticket80' | 'ticket58' | 'a4') {
   return downloadPdf(`/pagos/${p.id}/comprobante.pdf?formato=${formato}`, `${p.comprobante}.pdf`, true).catch((e) =>
     toast.error(errorMessage(e)),
+  )
+}
+
+function VerEvidencia({ pagoId }: { pagoId: number }) {
+  const [visible, setVisible] = useState(false)
+  const [url, setUrl] = useState<string>()
+  const imagen = useQuery({
+    queryKey: ['pago-evidencia', pagoId],
+    queryFn: async () => (await api.get<Blob>(`/pagos/${pagoId}/evidencia`, { responseType: 'blob' })).data,
+    enabled: visible,
+    gcTime: 0,
+    retry: false,
+  })
+  useEffect(() => {
+    if (!visible || !imagen.data) {
+      setUrl(undefined)
+      return
+    }
+    const objectUrl = URL.createObjectURL(imagen.data)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [visible, imagen.data])
+
+  return (
+    <div className="mt-4 space-y-2">
+      <Button size="sm" variant="secondary" onClick={() => setVisible(!visible)} aria-expanded={visible}>
+        <ImageIcon className="size-4" /> {visible ? 'Ocultar evidencia' : 'Ver evidencia'}
+      </Button>
+      {visible && imagen.isFetching && <p role="status" className="text-sm">Cargando imagen…</p>}
+      {visible && imagen.error && <p role="alert" className="text-sm text-red-700">{errorMessage(imagen.error)}</p>}
+      {visible && url && <img src={url} alt="Evidencia del cobro" className="max-h-80 w-full rounded border border-stone-200 object-contain" />}
+    </div>
   )
 }
 
@@ -63,6 +97,7 @@ export function ReciboModal({ pago, onClose }: { pago: Pago | null; onClose: () 
           ))}
         </div>
       )}
+      {pago.tiene_evidencia && <VerEvidencia key={pago.id} pagoId={pago.id} />}
       <div className="mt-5 grid grid-cols-3 gap-2">
         <Button variant="secondary" size="sm" onClick={() => abrirComprobante(pago, 'ticket80')}>
           <Printer className="size-3.5" /> Ticket 80

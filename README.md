@@ -69,6 +69,10 @@ TEST_DATABASE_URL=postgresql+psycopg://credidiario:credidiario@localhost:55432/c
 cd ../frontend && npm run build                    # incluye el chequeo de tipos
 ```
 
+## Evidencia de cobro
+
+Al registrar un pago desde **Cobrar** o **Ruta de cobranza**, puede adjuntar una imagen JPG, PNG o WEBP de hasta 5 MB. En la ruta sin señal, la imagen se conserva en la misma cola que el pago. La evidencia se consulta desde **Pagos → Ver recibo → Ver evidencia** con un usuario autorizado. Se guarda con el pago en PostgreSQL y se incluye en el respaldo de la base de datos.
+
 ## Migrar desde el Excel
 
 Menú **Importar Excel** (solo ADMIN).
