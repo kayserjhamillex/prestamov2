@@ -13,7 +13,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -67,15 +67,20 @@ def _usuario(db: Session, username: str, nombre: str, rol: Rol, zonas: list[Zona
     return u
 
 
-def run_seed(db: Session) -> None:
-    force = "--force" in sys.argv
-    if settings.is_production and not force:
+def run_seed(db: Session, *, on_start: bool = False) -> None:
+    force = not on_start and "--force" in sys.argv
+    if settings.is_production and not (force or on_start):
         print("Seed bloqueado en producción.")
         sys.exit(1)
-    if db.scalar(select(func.count()).select_from(Cliente)) and not force:
-        print(
-            "La base ya tiene clientes: el seed solo corre en una base vacía (use --force para agregar igual)."
-        )
+
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(891734205)"))
+    has_clients = db.scalar(select(Cliente.id).limit(1)) is not None
+    if on_start and (has_clients or db.scalar(select(CajaMovimiento.id).limit(1)) is not None):
+        print("Seed de arranque omitido: la base ya tiene clientes o movimientos de caja.")
+        return
+    if has_clients and not force:
+        print("La base ya tiene clientes: el seed solo corre en una base vacía (use --force para agregar igual).")
         sys.exit(1)
     rnd = random.Random(2026)
     hoy = today()

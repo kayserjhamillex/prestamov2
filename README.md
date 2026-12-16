@@ -56,7 +56,7 @@ Usa `backend/.env` y la base `credidiario-dev-db`. Si aun así la API corre sin 
 - 4 zonas de Huancayo, 2 cobradores, un cajero y un analista. La clave de todos es `Demo1234*`.
 - 20 clientes ficticios y 30 créditos con unos 2 meses de pagos: puntuales, irregulares, morosos, cancelaciones anticipadas y renovaciones.
 
-Solo corre en una base sin clientes y nunca en producción. `--force` agrega datos igual, salvo en producción.
+Para cargar una base de pruebas desde Dokploy, usa el procedimiento de **Acceso inicial y datos de prueba**.
 
 ### Tests
 
@@ -131,13 +131,16 @@ La app se instala en el celular desde el navegador, con «Agregar a pantalla de 
 
 El arranque ejecuta `alembic upgrade head` y crea el administrador con `FIRST_ADMIN_USERNAME` y `FIRST_ADMIN_PASSWORD` cuando la base todavía no contiene un administrador. Si la cuenta ya existe, esas variables no cambian su contraseña. Para ingresar usa el usuario configurado, `admin` si mantuviste el valor inicial.
 
-En una base de pruebas sin clientes, puedes cargar los datos ficticios después del primer despliegue. Desde la terminal de `credidiario-api`, ejecuta:
+Para iniciar desde una base limpia en Dokploy, elige un nombre de volumen nuevo y exclusivo del servicio y habilita la carga de pruebas:
 
-```sh
-ENV=development python -m app.cli seed
+```env
+CREDIDIARIO_POSTGRES_VOLUME=cobranzas-diarias-frontend-ika9gr_credidiario_prueba_v1
+SEED_DEMO_ON_START=true
 ```
 
-El ajuste de `ENV` solo se aplica al comando de carga. El seed genera los usuarios `cobrador1`, `cobrador2`, `cajero` y `analista` con la clave de prueba descrita en **Datos de demostración**. Si la base ya tiene clientes, el comando se detiene.
+Conserva `POSTGRES_PASSWORD`, el dominio, el secreto JWT y las credenciales iniciales del administrador. La API y los respaldos siguen usando el servicio interno `credidiario-db`. PostgreSQL inicializa el volumen nuevo y el arranque aplica las migraciones, crea el administrador y ejecuta el seed. El volumen anterior queda disponible. Si omites `CREDIDIARIO_POSTGRES_VOLUME`, el Compose vuelve a usar el volumen original del proyecto.
+
+La carga inicial genera los usuarios `cobrador1`, `cobrador2`, `cajero` y `analista` con la clave descrita en **Datos de demostración**. Los siguientes arranques omiten la carga cuando ya hay clientes o movimientos de caja. Después de verificar los datos, puedes poner `SEED_DEMO_ON_START=false` y conservar el nombre del volumen nuevo.
 
 ### Problemas frecuentes
 

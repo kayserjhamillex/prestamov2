@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     FIRST_ADMIN_USERNAME: str = "admin"
     FIRST_ADMIN_PASSWORD: str = "Admin123*"
+    SEED_DEMO_ON_START: bool = False
 
     @property
     def cors_origins(self) -> list[str]:

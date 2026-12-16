@@ -2,6 +2,7 @@
 
 import sys
 
+from app.core.config import settings
 from app.core.database import SessionLocal
 from app.services.defaults import ensure_defaults
 
@@ -12,6 +13,10 @@ def main() -> None:
         if cmd == "init":
             ensure_defaults(db)
             print("Configuración inicial verificada.")
+            if settings.SEED_DEMO_ON_START:
+                from app.seed import run_seed
+
+                run_seed(db, on_start=True)
         elif cmd == "seed":
             from app.seed import run_seed
 

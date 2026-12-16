@@ -17,7 +17,7 @@ services:
     volumes:
       - credidiario_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -31,6 +31,7 @@ services:
         condition: service_healthy
     environment:
       ENV: production
+      SEED_DEMO_ON_START: ${SEED_DEMO_ON_START:-false}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-credidiario}:${POSTGRES_PASSWORD}@credidiario-db:5432/${POSTGRES_DB:-credidiario}
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
@@ -104,6 +105,7 @@ services:
 
 volumes:
   credidiario_pgdata:
+    name: ${CREDIDIARIO_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_credidiario_pgdata}
   credidiario_uploads:
   credidiario_backups:
 
