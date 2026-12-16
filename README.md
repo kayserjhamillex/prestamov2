@@ -95,7 +95,7 @@ Se usa `docker-compose.dokploy.yml`, preparado para un servidor **compartido** c
 
 - Todos los servicios, redes, volúmenes y routers de Traefik llevan el prefijo `credidiario-`.
 - Traefik dirige el dominio al puerto interno `3122` de `credidiario-nginx`. El proxy sirve el frontend desde `credidiario-web:3122` y reenvía `/api/` a `credidiario-api:8000`.
-- Solo el proxy entra a `dokploy-network`. El frontend, la API y la base de datos se comunican por `credidiario-internal`. Dokploy publica el dominio vía Traefik.
+- Solo el proxy entra a `dokploy-network` en el Compose. El frontend, la API y la base de datos se comunican por `credidiario-internal`. Si Dokploy asigna el dominio al frontend, el propio frontend reenvía `/api/` al backend.
 - Traefik emite el certificado HTTPS (Let's Encrypt) y redirige HTTP a HTTPS.
 
 ### Pasos
@@ -127,7 +127,21 @@ Se usa `docker-compose.dokploy.yml`, preparado para un servidor **compartido** c
 
 La app se instala en el celular desde el navegador, con «Agregar a pantalla de inicio». Requiere HTTPS, así que funciona con el dominio y no con una IP.
 
+### Acceso inicial y datos de prueba
+
+El arranque ejecuta `alembic upgrade head` y crea el administrador con `FIRST_ADMIN_USERNAME` y `FIRST_ADMIN_PASSWORD` cuando la base todavía no contiene un administrador. Si la cuenta ya existe, esas variables no cambian su contraseña. Para ingresar usa el usuario configurado, `admin` si mantuviste el valor inicial.
+
+En una base de pruebas sin clientes, puedes cargar los datos ficticios después del primer despliegue. Desde la terminal de `credidiario-api`, ejecuta:
+
+```sh
+ENV=development python -m app.cli seed
+```
+
+El ajuste de `ENV` solo se aplica al comando de carga. El seed genera los usuarios `cobrador1`, `cobrador2`, `cajero` y `analista` con la clave de prueba descrita en **Datos de demostración**. Si la base ya tiene clientes, el comando se detiene.
+
 ### Problemas frecuentes
+
+- **El ingreso muestra un error y `/api/health` devuelve HTML:** comprueba que `DOMAIN` corresponda al dominio público, que el despliegue use `credidiario-nginx` en el puerto `3122` y que el endpoint responda en JSON. Revisa el enrutamiento antes de modificar las cuentas o los datos.
 
 - **Sigue mostrando la versión anterior:** el clone de Dokploy puede estar atrasado. Revise `git -C /etc/dokploy/compose/<app>/code log -1`. Si el build salió todo `CACHED` con código nuevo, haga `fetch` + `reset --hard origin/<rama>` y vuelva a desplegar.
 - **El dominio responde otra aplicación o da 404:** otro stack del servidor usa el mismo dominio o nombres genéricos de servicio. Busque quién declara la regla `Host(...)` con `docker ps` y las labels de Traefik.
