@@ -94,7 +94,8 @@ Después de migrar, complete el DNI de cada cliente en su ficha: el Excel no lo 
 Se usa `docker-compose.dokploy.yml`, preparado para un servidor **compartido** con otros proyectos:
 
 - Todos los servicios, redes, volúmenes y routers de Traefik llevan el prefijo `credidiario-`.
-- No publica puertos. Solo el proxy `credidiario-nginx` entra a la red `dokploy-network`; la base de datos y la API quedan en la red interna `credidiario-internal`.
+- Traefik dirige el dominio al puerto interno `3122` de `credidiario-nginx`. El proxy sirve el frontend desde `credidiario-web:3122` y reenvía `/api/` a `credidiario-api:8000`.
+- Solo el proxy entra a `dokploy-network`. El frontend, la API y la base de datos se comunican por `credidiario-internal`. Dokploy publica el dominio vía Traefik.
 - Traefik emite el certificado HTTPS (Let's Encrypt) y redirige HTTP a HTTPS.
 
 ### Pasos
